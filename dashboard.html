@@ -1063,15 +1063,16 @@ motionLinks.addEventListener('click',async event=>{
     window.location.href='login.html';
   }
 });
-/* Detect two separate directional movement peaks.
-   Android commonly exposes accelerationIncludingGravity, so remove the slow gravity baseline first. */
+/* Detect two separate directional movement pulses.
+   Prefer true acceleration when available; otherwise remove gravity from the inclusive sensor. */
 function handleDirectionalMotion(event){
   const now = Date.now();
   if(now < motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
 
   const direct = event.acceleration;
   const inclusive = event.accelerationIncludingGravity;
-  const source = direct && (direct.x !== null || direct.y !== null) ? direct : inclusive;
+  const directValid = direct && Number.isFinite(Number(direct.x)) && Number.isFinite(Number(direct.y));
+  const source = directValid ? direct : inclusive;
   if(!source) return;
 
   const rawX = Number(source.x);
@@ -1085,41 +1086,43 @@ function handleDirectionalMotion(event){
       gravityBaseline = {x:rawX,y:rawY};
       return;
     }
-    gravityBaseline.x = gravityBaseline.x * 0.92 + rawX * 0.08;
-    gravityBaseline.y = gravityBaseline.y * 0.92 + rawY * 0.08;
+    /* Slow baseline follows gravity/orientation, not the quick shake itself. */
+    gravityBaseline.x = gravityBaseline.x * 0.985 + rawX * 0.015;
+    gravityBaseline.y = gravityBaseline.y * 0.985 + rawY * 0.015;
     x = rawX - gravityBaseline.x;
     y = rawY - gravityBaseline.y;
   }
 
   const strength = Math.hypot(x,y);
-  if(strength < 3.5){
+  if(strength < 1.8){
     motionWasAboveThreshold = false;
-    if(lastMotionPeak && now-lastMotionPeak > 1300){
+    if(lastMotionPeak && now-lastMotionPeak > 1400){
       lastMotionPeak = 0;
       firstMotionDirection = null;
     }
     return;
   }
-  if(strength < 7.5 || motionWasAboveThreshold) return;
+  if(strength < 3.2 || motionWasAboveThreshold) return;
 
   motionWasAboveThreshold = true;
   const direction = Math.abs(x) >= Math.abs(y)
     ? (x > 0 ? 'east' : 'west')
     : (y < 0 ? 'north' : 'south');
 
-  if(!lastMotionPeak || now-lastMotionPeak > 1300){
+  if(!lastMotionPeak || now-lastMotionPeak > 1400){
     firstMotionDirection = direction;
     lastMotionPeak = now;
     return;
   }
 
   if(direction === firstMotionDirection){
-    motionCooldownUntil = now + 1800;
+    motionCooldownUntil = now + 1700;
     lastMotionPeak = 0;
     firstMotionDirection = null;
     motionWasAboveThreshold = false;
     openMotionPanel(direction);
   }else{
+    /* Keep the newest pulse as the first half of a possible same-direction double move. */
     firstMotionDirection = direction;
     lastMotionPeak = now;
   }
