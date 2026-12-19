@@ -540,7 +540,7 @@ button{font-family:inherit;cursor:pointer}
       <div class="composer-controls">
         <label class="composer-label" for="postType">Post type</label>
         <select id="postType" class="composer-select">
-          <option value="general">General post</option>
+          <option value="standard">General post</option>
           <option value="article">Article</option>
           <option value="project">Project</option>
         </select>
@@ -794,7 +794,7 @@ async function loadFeed(){
           <div class="post-author-name">${escapeText(author)}</div>
           <div class="post-meta">${escapeText(formatPostDate(post.created_at))}</div>
         </div>
-        <span class="post-type">${escapeText(post.post_type || 'general')}</span>
+        <span class="post-type">${escapeText(post.post_type || 'standard')}</span>
       </div>
       <div class="post-content">${escapeText(post.content)}</div>
       <div class="post-actions">
@@ -855,7 +855,7 @@ async function publishPost(){
     if(error) throw error;
 
     contentInput.value = '';
-    typeInput.value = 'general';
+    typeInput.value = 'standard';
     visibilityInput.value = 'public';
     message.textContent = 'Your contribution has been published.';
     await loadFeed();
