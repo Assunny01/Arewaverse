@@ -431,6 +431,18 @@ button{font-family:inherit;cursor:pointer}
   .topbar .search-box{display:none}
   .topbar .top-actions{display:none}
   .topbar .motion-menu-btn{flex:0 0 auto}
+  .mobile-nav{
+    display:flex;position:fixed;bottom:0;left:0;right:0;z-index:70;
+    justify-content:space-around;align-items:center;
+    background:#0B1B30;border-top:1px solid var(--line);
+    padding:10px 5px calc(10px + env(safe-area-inset-bottom));
+  }
+  .mobile-nav a{
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+    color:var(--muted);font-size:10px;min-width:48px;
+  }
+  .mobile-nav a.active{color:var(--gold)}
+  .mobile-nav span{font-size:19px}
   .top-actions{gap:9px}
   .top-link{display:none}
   .layout{
@@ -539,14 +551,6 @@ button{font-family:inherit;cursor:pointer}
     <button class="logout-button" id="logoutBtn" type="button">Logout</button>
   </div>
 </header>
-
-<nav class="top-navigation" aria-label="Main navigation">
-  <a class="active" href="dashboard.html">Home</a>
-  <a href="people.html">People</a>
-  <a href="#explore">Explore</a>
-  <a href="#create">Create</a>
-  <a href="profile.html">Profile</a>
-</nav>
 
 <div class="layout">
 
@@ -699,6 +703,14 @@ button{font-family:inherit;cursor:pointer}
 
 </div>
 
+
+<nav class="mobile-nav" aria-label="Main navigation">
+  <a class="active" href="dashboard.html"><span>⌂</span>Home</a>
+  <a href="people.html"><span>♙</span>People</a>
+  <a href="#explore"><span>⌕</span>Explore</a>
+  <a href="#create"><span>＋</span>Create</a>
+  <a href="profile.html"><span>◎</span>Profile</a>
+</nav>
 
 <div class="motion-backdrop" id="motionBackdrop"></div>
 <aside class="motion-drawer" id="motionDrawer" aria-label="AREWAVERSE Quick Panel" aria-hidden="true">
