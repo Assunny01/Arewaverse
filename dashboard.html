@@ -397,15 +397,7 @@ button{font-family:inherit;cursor:pointer}
 }
 
 /* MOBILE NAV */
-.mobile-nav{
-  display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;
-  justify-content:space-between;align-items:center;
-  min-height:64px;padding:9px 18px calc(9px + env(safe-area-inset-bottom));
-  background:#0B1B30;border-top:1px solid var(--line);
-}
-.mobile-brand{color:var(--gold);font-weight:800;letter-spacing:1.5px;font-size:15px}
-body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-.mobile-nav .motion-menu-btn{min-width:94px;min-height:42px}
+.mobile-nav{display:none}
 
 @media(max-width:1000px){
   .layout{
@@ -418,9 +410,12 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
     height:60px;
     padding:0 13px;
     gap:10px;
+    justify-content:space-between;
   }
-  .brand{font-size:19px}
-  .search-box{display:none}
+  .topbar .brand{font-size:19px;margin-left:auto}
+  .topbar .search-box{display:none}
+  .topbar .top-actions{display:none}
+  .topbar .motion-menu-btn{flex:0 0 auto}
   .top-actions{gap:9px}
   .top-link{display:none}
   .layout{
@@ -511,6 +506,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 <body>
 
 <header class="topbar">
+  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ Menu</button>
   <div class="brand">AREWAVERSE</div>
 
   <input
@@ -689,11 +685,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   <p class="motion-hint">Motion navigation: double-move your phone right, left, up or down. A menu button is always available if motion sensing is unsupported or disabled.</p>
 </aside>
 
-<!-- FIXED BOTTOM BRAND BAR -->
-<nav class="mobile-nav" aria-label="AREWAVERSE quick access">
-  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ <span>Menu</span></button>
-  <div class="mobile-brand">AREWAVERSE</div>
-</nav>
+
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
