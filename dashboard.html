@@ -534,7 +534,7 @@ button{font-family:inherit;cursor:pointer}
 <body>
 
 <header class="topbar">
-  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ Menu</button>
+  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰</button>
   <div class="brand">AREWAVERSE</div>
 
   <input
@@ -1090,7 +1090,7 @@ let panelSwipeStartY = null;
 document.addEventListener('pointerdown',event=>{
   if(event.pointerType !== 'touch') return;
   const panelIsOpen = motionDrawer.classList.contains('open');
-  if(panelIsOpen || event.clientX <= 28){
+  if(panelIsOpen || event.clientX <= 44){
     panelSwipeStartX = event.clientX;
     panelSwipeStartY = event.clientY;
   }else{
@@ -1103,8 +1103,8 @@ document.addEventListener('pointerup',event=>{
   const dx = event.clientX - panelSwipeStartX;
   const dy = event.clientY - panelSwipeStartY;
   const panelIsOpen = motionDrawer.classList.contains('open');
-  if(Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.25){
-    if(!panelIsOpen && panelSwipeStartX <= 28 && dx > 0){
+  if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.25){
+    if(!panelIsOpen && panelSwipeStartX <= 44 && dx > 0){
       openMotionPanel('east');
     }else if(panelIsOpen && dx < 0){
       closeMotionPanel();
