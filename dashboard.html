@@ -290,6 +290,18 @@ button{font-family:inherit;cursor:pointer}
 .post-type{margin-left:auto;color:var(--gold);font-size:11px;text-transform:capitalize}
 .post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:14px;margin:15px 0 3px}
 .feed-notice{color:var(--muted);font-size:13px;padding:18px;text-align:center}
+.post-actions{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);margin-top:14px;padding-top:11px;flex-wrap:wrap}
+.post-action{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:18px;padding:7px 12px;font-size:12px}
+.post-action:hover,.post-action.active{color:var(--gold);border-color:var(--gold)}
+.post-action:disabled{opacity:.5;cursor:wait}
+.post-comments{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.comment-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.6}
+.comment-author{color:var(--gold);font-weight:bold;margin-right:6px}
+.comment-form{display:flex;gap:8px;margin-top:10px}
+.comment-input{flex:1;min-width:0;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:18px;padding:10px 13px;font:inherit;font-size:12px}
+.comment-submit{background:var(--gold);color:var(--navy);border:0;border-radius:18px;padding:0 14px;font-size:12px;font-weight:bold}
+.comment-note{color:var(--muted);font-size:11px;margin-top:7px}
+
 @media(max-width:650px){
   .composer-controls{margin-left:0}
   .composer-message{margin-left:0}
@@ -627,7 +639,7 @@ button{font-family:inherit;cursor:pointer}
 const SUPABASE_URL = 'https://mchsdzxfwvblpqqqarvz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
-const supabase = window.supabase.createClient(
+let currentUserId = null;\n\nconst supabase = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
@@ -649,7 +661,7 @@ function showAvatar(element, name, photoUrl){
 }
 
 async function loadDashboard(){
-  const {data:{user}, error} = await supabase.auth.getUser();
+  const {data:{user}, error} = await supabase.auth.getUser();\n  currentUserId = user?.id || null;
 
   if(error || !user){
     window.location.href = 'login.html';
@@ -746,6 +758,16 @@ async function loadFeed(){
     return;
   }
 
+  const postIds = posts.map(post => post.id);
+  const [{data:reactions,error:reactionError},{data:comments,error:commentError}] = await Promise.all([
+    supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
+    supabase.from('post_comments').select('id,post_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
+  ]);
+  if(reactionError || commentError){
+    console.error('Feed interactions could not load:',reactionError || commentError);
+    feed.innerHTML = '<p class="feed-notice">Posts loaded, but comments and reactions are not ready yet. Apply the Home Feed interaction migration in Supabase, then refresh.</p>';
+    return;
+  }
   feed.innerHTML = posts.map(post => {
     const profile = post.profiles || {};
     const author = profile.display_name || profile.username || 'AREWAVERSE member';
@@ -753,7 +775,14 @@ async function loadFeed(){
     const avatar = profile.avatar_url
       ? `<img class="post-avatar" src="${escapeText(profile.avatar_url)}" alt="">`
       : `<div class="post-avatar" aria-hidden="true">${initial}</div>`;
-    return `<article class="post-card">
+    const postReactions = reactions.filter(item => item.post_id === post.id);
+    const myReaction = postReactions.find(item => item.user_id === currentUserId);
+    const postComments = comments.filter(item => item.post_id === post.id);
+    const commentMarkup = postComments.map(comment => {
+      const commenter = comment.profiles?.display_name || comment.profiles?.username || 'Member';
+      return `<div class="comment-item"><span class="comment-author">${escapeText(commenter)}</span>${escapeText(comment.content)}</div>`;
+    }).join('');
+    return `<article class="post-card" data-post-id="${escapeText(post.id)}">
       <div class="post-author">
         ${avatar}
         <div>
@@ -763,6 +792,18 @@ async function loadFeed(){
         <span class="post-type">${escapeText(post.post_type || 'general')}</span>
       </div>
       <div class="post-content">${escapeText(post.content)}</div>
+      <div class="post-actions">
+        <button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">♥ ${myReaction ? 'Liked' : 'Like'} · ${postReactions.length}</button>
+        <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
+        <button class="post-action" type="button" data-action="share">Share</button>
+      </div>
+      <section class="post-comments" hidden>
+        <div class="comment-list">${commentMarkup || '<p class="comment-note">No comments yet. Start the conversation.</p>'}</div>
+        <form class="comment-form">
+          <input class="comment-input" name="comment" maxlength="3000" required placeholder="Write a comment..." aria-label="Write a comment">
+          <button class="comment-submit" type="submit">Send</button>
+        </form>
+      </section>
     </article>`;
   }).join('');
 }
@@ -828,7 +869,62 @@ document.getElementById('feedCategories').addEventListener('click',event=>{
   if(button) setFeedCategory(button.dataset.category);
 });
 
-document.getElementById('createPostBtn').addEventListener('click',publishPost);
+
+document.getElementById('feedPosts').addEventListener('click',async event=>{
+  const button = event.target.closest('[data-action]');
+  if(!button) return;
+  const card = button.closest('[data-post-id]');
+  if(!card) return;
+  const postId = card.dataset.postId;
+  const action = button.dataset.action;
+  if(action === 'toggle-comments'){
+    const section = card.querySelector('.post-comments');
+    section.hidden = !section.hidden;
+    return;
+  }
+  if(action === 'share'){
+    const shareUrl = window.location.origin + window.location.pathname + '#post-' + encodeURIComponent(postId);
+    try{
+      if(navigator.share) await navigator.share({title:'AREWAVERSE post',url:shareUrl});
+      else if(navigator.clipboard){await navigator.clipboard.writeText(shareUrl);button.textContent='Link copied';}
+      else button.textContent='Copy unavailable';
+    }catch(error){if(error.name !== 'AbortError') console.error('Share failed:',error);}
+    return;
+  }
+  if(action === 'react'){
+    button.disabled = true;
+    const {data:{user}} = await supabase.auth.getUser();
+    if(!user){button.disabled=false;return;}
+    const {data:existing,error:lookupError} = await supabase.from('post_reactions').select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
+    if(lookupError){console.error(lookupError);button.disabled=false;return;}
+    const result = existing
+      ? await supabase.from('post_reactions').delete().eq('id',existing.id)
+      : await supabase.from('post_reactions').insert({post_id:postId,user_id:user.id,reaction_type:'like'});
+    if(result.error){console.error('Reaction failed:',result.error);button.disabled=false;return;}
+    await loadFeed();
+  }
+});
+document.getElementById('feedPosts').addEventListener('submit',async event=>{
+  const form = event.target.closest('.comment-form');
+  if(!form) return;
+  event.preventDefault();
+  const card = form.closest('[data-post-id]');
+  const input = form.querySelector('[name="comment"]');
+  const submit = form.querySelector('button');
+  const content = input.value.trim();
+  if(!content) return;
+  submit.disabled = true;
+  const {data:{user}} = await supabase.auth.getUser();
+  if(!user){submit.disabled=false;return;}
+  const {error} = await supabase.from('post_comments').insert({
+    post_id:card.dataset.postId,author_id:user.id,content
+  });
+  if(error){console.error('Comment failed:',error);submit.disabled=false;return;}
+  await loadFeed();
+  const updatedCard = document.querySelector('[data-post-id="'+CSS.escape(card.dataset.postId)+'"]');
+  if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
+});
+\ndocument.getElementById('createPostBtn').addEventListener('click',publishPost);
 document.getElementById('postContent').addEventListener('keydown',event=>{
   if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){
     publishPost();
