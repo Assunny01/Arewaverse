@@ -1083,14 +1083,15 @@ document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotion
 document.getElementById('motionClose').addEventListener('click',closeMotionPanel);
 motionBackdrop.addEventListener('click',closeMotionPanel);
 
-/* Facebook-style edge swipe: drag from the left screen edge to open,
-   then swipe left anywhere on the open panel to close. */
+/* Safe horizontal swipe: start slightly inside the left edge so
+   Android/browser system-back gestures are not triggered. */
 let panelSwipeStartX = null;
 let panelSwipeStartY = null;
 document.addEventListener('pointerdown',event=>{
   if(event.pointerType !== 'touch') return;
   const panelIsOpen = motionDrawer.classList.contains('open');
-  if(panelIsOpen || event.clientX <= 44){
+  const safeMenuStart = event.clientX >= 56 && event.clientX <= 120;
+  if(panelIsOpen || safeMenuStart){
     panelSwipeStartX = event.clientX;
     panelSwipeStartY = event.clientY;
   }else{
@@ -1103,8 +1104,8 @@ document.addEventListener('pointerup',event=>{
   const dx = event.clientX - panelSwipeStartX;
   const dy = event.clientY - panelSwipeStartY;
   const panelIsOpen = motionDrawer.classList.contains('open');
-  if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.25){
-    if(!panelIsOpen && panelSwipeStartX <= 44 && dx > 0){
+  if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.25){
+    if(!panelIsOpen && panelSwipeStartX >= 56 && panelSwipeStartX <= 120 && dx > 0){
       openMotionPanel('east');
     }else if(panelIsOpen && dx < 0){
       closeMotionPanel();
