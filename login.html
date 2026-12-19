@@ -222,7 +222,7 @@ document.getElementById('forgotPassword')
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/Arewaverse/reset-password.html'
+        redirectTo: new URL('reset-password.html', window.location.href).href
     });
 
     message.style.color = error ? '#FF8D8D' : '#D8B46B';
