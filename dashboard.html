@@ -639,7 +639,9 @@ button{font-family:inherit;cursor:pointer}
 const SUPABASE_URL = 'https://mchsdzxfwvblpqqqarvz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
-let currentUserId = null;\n\nconst supabase = window.supabase.createClient(
+let currentUserId = null;
+
+const supabase = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
@@ -661,7 +663,8 @@ function showAvatar(element, name, photoUrl){
 }
 
 async function loadDashboard(){
-  const {data:{user}, error} = await supabase.auth.getUser();\n  currentUserId = user?.id || null;
+  const {data:{user}, error} = await supabase.auth.getUser();
+  currentUserId = user?.id || null;
 
   if(error || !user){
     window.location.href = 'login.html';
@@ -924,7 +927,8 @@ document.getElementById('feedPosts').addEventListener('submit',async event=>{
   const updatedCard = document.querySelector('[data-post-id="'+CSS.escape(card.dataset.postId)+'"]');
   if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
 });
-\ndocument.getElementById('createPostBtn').addEventListener('click',publishPost);
+
+document.getElementById('createPostBtn').addEventListener('click',publishPost);
 document.getElementById('postContent').addEventListener('keydown',event=>{
   if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){
     publishPost();
