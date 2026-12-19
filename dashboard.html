@@ -1100,6 +1100,7 @@ function handleDirectionalMotion(event){
   }
 
   const strength = Math.hypot(x,y);
+  setMotionStatus('active · X '+x.toFixed(1)+' Y '+y.toFixed(1)+' · '+strength.toFixed(1));
   if(strength < 1.8){
     motionWasAboveThreshold = false;
     if(lastMotionPeak && now-lastMotionPeak > 1400){
