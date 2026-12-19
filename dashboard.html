@@ -451,6 +451,25 @@ button{font-family:inherit;cursor:pointer}
   .mobile-nav a.active{color:var(--gold)}
   .mobile-nav span{font-size:19px}
 }
+
+/* AREWAVERSE FOUR-DIRECTION QUICK PANEL */
+.motion-menu-btn{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--gold);padding:9px 13px;font-size:12px;font-weight:bold}
+.motion-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:80;opacity:0;pointer-events:none;transition:opacity .22s}
+.motion-backdrop.open{opacity:1;pointer-events:auto}
+.motion-drawer{position:fixed;z-index:81;top:0;bottom:0;left:0;width:min(340px,88vw);padding:22px;background:#0B1B30;border-right:1px solid var(--line);transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto;box-shadow:15px 0 45px rgba(0,0,0,.25)}
+.motion-drawer.open{transform:translateX(0)}
+.motion-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.motion-drawer-title{color:var(--gold);font-weight:800;letter-spacing:1px}
+.motion-close{background:transparent;color:var(--white);border:1px solid var(--line);border-radius:50%;width:36px;height:36px;font-size:18px}
+.motion-drawer-user{padding:15px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:17px}
+.motion-drawer-user strong{display:block;margin-top:8px}
+.motion-drawer-list{display:flex;flex-direction:column;gap:7px}
+.motion-drawer-list a,.motion-drawer-list button{display:block;text-align:left;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--white);padding:13px;font-size:14px}
+.motion-drawer-list a:hover,.motion-drawer-list button:hover{border-color:var(--gold);color:var(--gold)}
+.motion-drawer-list .motion-logout{margin-top:14px;color:#ffb0a8}
+.motion-hint{color:var(--muted);font-size:11px;line-height:1.6;margin-top:17px}
+@media(max-width:650px){.motion-menu-btn{padding:8px 10px}.top-actions{gap:7px}.logout-button{display:none}}
+
 </style>
 </head>
 
@@ -469,6 +488,7 @@ button{font-family:inherit;cursor:pointer}
     <a class="top-link" href="dashboard.html">Home</a>
     <a class="top-link" href="people.html">People</a>
     <button class="icon-button" aria-label="Notifications">♧</button>
+    <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ Menu</button>
     <img class="small-avatar" id="topAvatar" alt="Profile">
     <button class="logout-button" id="logoutBtn" type="button">Logout</button>
   </div>
@@ -625,6 +645,15 @@ button{font-family:inherit;cursor:pointer}
 
 </div>
 
+
+<div class="motion-backdrop" id="motionBackdrop"></div>
+<aside class="motion-drawer" id="motionDrawer" aria-label="AREWAVERSE Quick Panel" aria-hidden="true">
+  <div class="motion-drawer-head"><div class="motion-drawer-title">AREWAVERSE PANEL</div><button class="motion-close" id="motionClose" type="button" aria-label="Close menu">×</button></div>
+  <div class="motion-drawer-user"><img class="profile-photo" id="drawerAvatar" alt="Profile"><strong id="drawerName">AREWAVERSE Member</strong><span class="profile-handle" id="drawerUsername">@member</span></div>
+  <div class="motion-drawer-list" id="motionDrawerLinks"></div>
+  <p class="motion-hint">Motion navigation: double-move your phone right, left, up or down. A menu button is always available if motion sensing is unsupported or disabled.</p>
+</aside>
+
 <!-- MOBILE BOTTOM NAVIGATION -->
 <nav class="mobile-nav">
   <a class="active" href="dashboard.html">
@@ -705,6 +734,9 @@ async function loadDashboard(){
   showAvatar(document.getElementById('topAvatar'), name, photo);
   showAvatar(document.getElementById('sideAvatar'), name, photo);
   showAvatar(document.getElementById('composerAvatar'), name, photo);
+  showAvatar(document.getElementById('drawerAvatar'), name, photo);
+  document.getElementById('drawerName').textContent = name;
+  document.getElementById('drawerUsername').textContent = '@' + username;
 
   await loadFeed();
 }
@@ -949,6 +981,90 @@ document.getElementById('logoutBtn').addEventListener('click', async()=>{
   await supabase.auth.signOut();
   window.location.href = 'login.html';
 });
+
+
+/* Directional double-motion navigation: screen-relative, not geographic compass bearings. */
+const motionDrawer = document.getElementById('motionDrawer');
+const motionBackdrop = document.getElementById('motionBackdrop');
+const motionLinks = document.getElementById('motionDrawerLinks');
+let lastMotionPeak = 0;
+let firstMotionDirection = null;
+let motionCooldownUntil = 0;
+let motionPermissionGranted = false;
+const motionMenus = {
+  east: {title:'EAST · QUICK PANEL', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
+  west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
+  north: {title:'NORTH · EXPLORE', links:[['People','people.html'],['Knowledge','#knowledge'],['Culture','#community'],['Business','#business'],['Opportunities','#opportunities']]},
+  south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Videos','#feedCategories'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
+};
+function openMotionPanel(direction='east'){
+  const menu = motionMenus[direction] || motionMenus.east;
+  motionLinks.innerHTML = '<div class="section-heading">'+menu.title+'</div>' + menu.links.map(([label,href]) =>
+    href === '#logout'
+      ? '<button class="motion-logout" type="button" data-motion-logout>↪ '+label+'</button>'
+      : '<a href="'+href+'">'+label+' →</a>'
+  ).join('');
+  motionDrawer.classList.add('open');
+  motionBackdrop.classList.add('open');
+  motionDrawer.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+}
+function closeMotionPanel(){
+  motionDrawer.classList.remove('open');
+  motionBackdrop.classList.remove('open');
+  motionDrawer.setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+}
+document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('east'));
+document.getElementById('motionClose').addEventListener('click',closeMotionPanel);
+motionBackdrop.addEventListener('click',closeMotionPanel);
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMotionPanel();});
+motionLinks.addEventListener('click',async event=>{
+  if(event.target.closest('[data-motion-logout]')){
+    await supabase.auth.signOut();
+    window.location.href='login.html';
+  }
+});
+function directionFromMotion(event){
+  const a = event.acceleration || event.accelerationIncludingGravity;
+  if(!a) return null;
+  const x = Number(a.x)||0, y = Number(a.y)||0;
+  if(Math.max(Math.abs(x),Math.abs(y)) < 13) return null;
+  if(Math.abs(x) >= Math.abs(y)) return x > 0 ? 'east' : 'west';
+  return y < 0 ? 'north' : 'south';
+}
+function handleDirectionalMotion(event){
+  if(Date.now() < motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
+  const direction = directionFromMotion(event);
+  if(!direction) return;
+  const now = Date.now();
+  if(!lastMotionPeak || now-lastMotionPeak > 850){
+    firstMotionDirection = direction;
+    lastMotionPeak = now;
+    return;
+  }
+  if(direction === firstMotionDirection){
+    motionCooldownUntil = now + 1800;
+    openMotionPanel(direction);
+  }
+  lastMotionPeak = 0;
+  firstMotionDirection = null;
+}
+function startMotionNavigation(){
+  if(!('DeviceMotionEvent' in window)) return;
+  window.addEventListener('devicemotion',handleDirectionalMotion,{passive:true});
+}
+if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
+  document.getElementById('motionMenuBtn').addEventListener('click',async()=>{
+    if(motionPermissionGranted) return;
+    try{
+      const permission = await DeviceMotionEvent.requestPermission();
+      if(permission === 'granted'){motionPermissionGranted=true;startMotionNavigation();}
+    }catch(error){console.warn('Motion permission was not granted:',error);}
+  },{once:true});
+}else{
+  startMotionNavigation();
+}
 
 loadDashboard();
 </script>
