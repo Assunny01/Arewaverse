@@ -253,6 +253,49 @@ button{font-family:inherit;cursor:pointer}
   opacity:.75;
 }
 
+/* CREATE POST + FEED POSTS */
+.composer-controls{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:13px 0 0 60px;
+}
+.composer-label{font-size:12px;color:var(--muted)}
+.composer-select{
+  background:#0B1B30;color:var(--white);
+  border:1px solid var(--line);border-radius:8px;
+  padding:8px;font-size:12px;
+}
+.composer-input{
+  resize:vertical;min-height:58px;
+  font:inherit;line-height:1.5;
+}
+.create-button{opacity:1}
+.create-button:disabled{opacity:.5;cursor:not-allowed}
+.composer-hint{font-size:11px;color:var(--muted)}
+.composer-message{margin:8px 0 0 60px;font-size:12px;color:var(--muted)}
+.post-card{
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;padding:17px;margin-bottom:14px;
+}
+.post-author{display:flex;align-items:center;gap:10px}
+.post-avatar{
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid var(--gold);background:var(--blue);
+  object-fit:cover;display:grid;place-items:center;color:var(--gold);
+}
+.post-author-name{font-size:13px;font-weight:bold}
+.post-meta{font-size:11px;color:var(--muted);margin-top:4px}
+.post-type{margin-left:auto;color:var(--gold);font-size:11px;text-transform:capitalize}
+.post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:14px;margin:15px 0 3px}
+.feed-notice{color:var(--muted);font-size:13px;padding:18px;text-align:center}
+@media(max-width:650px){
+  .composer-controls{margin-left:0}
+  .composer-message{margin-left:0}
+  .composer-hint{width:100%}
+}
+ 
 /* FEED FILTERS */
 .feed-filters{
   display:flex;
@@ -479,21 +522,35 @@ button{font-family:inherit;cursor:pointer}
     <section class="composer">
       <div class="composer-top">
         <img class="profile-photo" id="composerAvatar" alt="Profile">
-        <input
+        <textarea
           class="composer-input"
-          type="text"
-          placeholder="Share something with AREWAVERSE..."
-          disabled
-        >
+          id="postContent"
+          rows="3"
+          maxlength="5000"
+          placeholder="Share something meaningful with AREWAVERSE..."
+          aria-label="Write your post"
+        ></textarea>
+      </div>
+
+      <div class="composer-controls">
+        <label class="composer-label" for="postType">Post type</label>
+        <select id="postType" class="composer-select">
+          <option value="general">General post</option>
+          <option value="article">Article</option>
+          <option value="project">Project</option>
+        </select>
+        <label class="composer-label" for="postVisibility">Audience</label>
+        <select id="postVisibility" class="composer-select">
+          <option value="public">Public</option>
+          <option value="members">Members</option>
+        </select>
       </div>
 
       <div class="composer-actions">
-        <button class="create-option" disabled>▧ Photo</button>
-        <button class="create-option" disabled>▷ Video</button>
-        <button class="create-option" disabled>▤ Article</button>
-        <button class="create-option" disabled>◇ Project</button>
-        <button class="create-button" disabled>Create</button>
+        <span class="composer-hint">Share text, ideas and useful knowledge.</span>
+        <button class="create-button" id="createPostBtn" type="button">Publish</button>
       </div>
+      <p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
     </section>
 
     <div class="feed-filters">
@@ -506,14 +563,16 @@ button{font-family:inherit;cursor:pointer}
       <button>Opportunities</button>
     </div>
 
-    <section class="empty-feed">
-      <div class="empty-icon">✧</div>
-      <h3>Welcome to your world.</h3>
-      <p>
-        This is the heart of AREWAVERSE.
-        Contributions from people, knowledge, culture,
-        business and opportunities will come together here.
-      </p>
+    <section id="feedPosts" aria-live="polite">
+      <div class="empty-feed" id="feedEmpty">
+        <div class="empty-icon">✧</div>
+        <h3>Welcome to your world.</h3>
+        <p>
+          This is the heart of AREWAVERSE.
+          Contributions from people, knowledge, culture,
+          business and opportunities will come together here.
+        </p>
+      </div>
     </section>
 
   </main>
@@ -637,7 +696,133 @@ async function loadDashboard(){
   showAvatar(document.getElementById('topAvatar'), name, photo);
   showAvatar(document.getElementById('sideAvatar'), name, photo);
   showAvatar(document.getElementById('composerAvatar'), name, photo);
+
+  await loadFeed();
 }
+
+function escapeText(value){
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[char]));
+}
+
+function formatPostDate(value){
+  const date = new Date(value);
+  if(Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+}
+
+async function loadFeed(){
+  const feed = document.getElementById('feedPosts');
+  feed.innerHTML = '<p class="feed-notice">Loading contributions...</p>';
+
+  const {data:posts,error} = await supabase
+    .from('posts')
+    .select('id, author_id, post_type, content, visibility, created_at, profiles(display_name, username, avatar_url)')
+    .eq('status','published')
+    .is('deleted_at',null)
+    .in('visibility',['public','members'])
+    .order('created_at',{ascending:false})
+    .limit(30);
+
+  if(error){
+    console.error('Feed loading failed:',error);
+    feed.innerHTML = '<p class="feed-notice">We could not load the feed right now. Please refresh and try again.</p>';
+    return;
+  }
+
+  if(!posts || posts.length === 0){
+    feed.innerHTML = `<div class="empty-feed" id="feedEmpty">
+      <div class="empty-icon">✧</div>
+      <h3>Welcome to your world.</h3>
+      <p>This is the heart of AREWAVERSE. Be the first to share a useful idea, story or project.</p>
+    </div>`;
+    return;
+  }
+
+  feed.innerHTML = posts.map(post => {
+    const profile = post.profiles || {};
+    const author = profile.display_name || profile.username || 'AREWAVERSE member';
+    const initial = escapeText(author.trim().charAt(0).toUpperCase() || 'A');
+    const avatar = profile.avatar_url
+      ? `<img class="post-avatar" src="${escapeText(profile.avatar_url)}" alt="">`
+      : `<div class="post-avatar" aria-hidden="true">${initial}</div>`;
+    return `<article class="post-card">
+      <div class="post-author">
+        ${avatar}
+        <div>
+          <div class="post-author-name">${escapeText(author)}</div>
+          <div class="post-meta">${escapeText(formatPostDate(post.created_at))}</div>
+        </div>
+        <span class="post-type">${escapeText(post.post_type || 'general')}</span>
+      </div>
+      <div class="post-content">${escapeText(post.content)}</div>
+    </article>`;
+  }).join('');
+}
+
+async function publishPost(){
+  const contentInput = document.getElementById('postContent');
+  const typeInput = document.getElementById('postType');
+  const visibilityInput = document.getElementById('postVisibility');
+  const button = document.getElementById('createPostBtn');
+  const message = document.getElementById('composerMessage');
+  const content = contentInput.value.trim();
+
+  if(!content){
+    message.textContent = 'Write something before publishing.';
+    contentInput.focus();
+    return;
+  }
+
+  if(content.length > 5000){
+    message.textContent = 'Your post is too long. Please keep it under 5,000 characters.';
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Publishing...';
+  message.textContent = '';
+
+  const {data:{user},error:userError} = await supabase.auth.getUser();
+  if(userError || !user){
+    message.textContent = 'Your session has expired. Please sign in again.';
+    button.disabled = false;
+    button.textContent = 'Publish';
+    return;
+  }
+
+  const {error} = await supabase.from('posts').insert({
+    author_id:user.id,
+    post_type:typeInput.value,
+    content,
+    visibility:visibilityInput.value,
+    status:'published'
+  });
+
+  if(error){
+    console.error('Post publishing failed:',error);
+    message.textContent = 'Post was not published. Please try again.';
+    button.disabled = false;
+    button.textContent = 'Publish';
+    return;
+  }
+
+  contentInput.value = '';
+  typeInput.value = 'general';
+  visibilityInput.value = 'public';
+  message.textContent = 'Your contribution has been published.';
+  button.disabled = false;
+  button.textContent = 'Publish';
+  await loadFeed();
+}
+
+document.getElementById('createPostBtn').addEventListener('click',publishPost);
+document.getElementById('postContent').addEventListener('keydown',event=>{
+  if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){
+    publishPost();
+  }
+});
 
 document.getElementById('logoutBtn').addEventListener('click', async()=>{
   await supabase.auth.signOut();
