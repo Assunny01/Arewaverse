@@ -1005,6 +1005,7 @@ let lastMotionPeak = 0;
 let firstMotionDirection = null;
 let motionCooldownUntil = 0;
 let motionPermissionGranted = false;
+let motionWasAboveThreshold = false;
 const motionMenus = {
   east: {title:'EAST · QUICK PANEL', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
@@ -1017,17 +1018,16 @@ function openMotionPanel(direction='east'){
   motionDrawer.classList.add('from-' + direction);
   motionDrawer.dataset.direction = direction;
   const panelCopy = {
-    east: {kicker:'ACCOUNT CENTRE', intro:'Your personal space. Manage your identity, preferences and account security.'},
-    west: {kicker:'YOUR CONTRIBUTIONS', intro:'Everything you create and share in AREWAVERSE, organised in one place.'},
-    north: {kicker:'DISCOVER THE WORLD', intro:'Find people, knowledge, culture, businesses and opportunities across the ecosystem.'},
-    south: {kicker:'YOUR HOME SPACE', intro:'Return to the community feed and continue the conversations that matter.'}
-  }[direction] || {kicker:'ACCOUNT CENTRE',intro:'Your AREWAVERSE quick panel.'};
-  const links = menu.links.map(([label,href],index) =>
+    east: {kicker:'ACCOUNT CENTRE', intro:'Manage your profile, preferences and account security.'},
+    west: {kicker:'YOUR CONTRIBUTIONS', intro:'Your posts, articles, projects and videos.'},
+    north: {kicker:'DISCOVER THE WORLD', intro:'Explore people, knowledge, culture, business and opportunities.'},
+    south: {kicker:'YOUR HOME SPACE', intro:'Return to the community feed and continue conversations.'}
+  }[direction];
+  motionLinks.innerHTML = '<div class="motion-panel-kicker">'+panelCopy.kicker+'</div><div class="section-heading">'+menu.title+'</div><p class="motion-panel-intro">'+panelCopy.intro+'</p>' + menu.links.map(([label,href],index) =>
     href === '#logout'
       ? '<button class="motion-logout" type="button" data-motion-logout>↪ '+label+'</button>'
       : '<a href="'+href+'"><span>'+String(index+1).padStart(2,'0')+'</span> '+label+' →</a>'
   ).join('');
-  motionLinks.innerHTML = '<div class="motion-panel-kicker">'+panelCopy.kicker+'</div><div class="section-heading">'+menu.title+'</div><p class="motion-panel-intro">'+panelCopy.intro+'</p>' + links;
   motionDrawer.classList.add('open');
   motionBackdrop.classList.add('open');
   motionDrawer.setAttribute('aria-hidden','false');
@@ -1049,41 +1049,44 @@ motionLinks.addEventListener('click',async event=>{
     window.location.href='login.html';
   }
 });
-function directionFromMotion(event){
-  const a = event.acceleration || event.accelerationIncludingGravity;
-  if(!a) return null;
-  const x = Number(a.x)||0, y = Number(a.y)||0;
-  if(Math.max(Math.abs(x),Math.abs(y)) < 13) return null;
-  if(Math.abs(x) >= Math.abs(y)) return x > 0 ? 'east' : 'west';
-  return y < 0 ? 'north' : 'south';
-}
+/* Count two distinct shake peaks, not two consecutive sensor readings. */
 function handleDirectionalMotion(event){
-  if(Date.now() < motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
-  const direction = directionFromMotion(event);
-  if(!direction) return;
-  const now = Date.now();
-  if(!lastMotionPeak || now-lastMotionPeak > 850){
-    firstMotionDirection = direction;
-    lastMotionPeak = now;
+  if(Date.now()<motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
+  const a=event.acceleration || event.accelerationIncludingGravity;
+  if(!a) return;
+  const x=Number(a.x)||0, y=Number(a.y)||0;
+  const strength=Math.max(Math.abs(x),Math.abs(y));
+  if(strength<16){motionWasAboveThreshold=false;return;}
+  if(motionWasAboveThreshold) return;
+  motionWasAboveThreshold=true;
+  const direction=Math.abs(x)>=Math.abs(y) ? (x>0?'east':'west') : (y<0?'north':'south');
+  const now=Date.now();
+  if(!lastMotionPeak || now-lastMotionPeak>1100){
+    firstMotionDirection=direction;
+    lastMotionPeak=now;
     return;
   }
-  if(direction === firstMotionDirection){
-    motionCooldownUntil = now + 1800;
+  if(direction===firstMotionDirection){
+    motionCooldownUntil=now+1600;
+    lastMotionPeak=0;
+    firstMotionDirection=null;
     openMotionPanel(direction);
+  }else{
+    firstMotionDirection=direction;
+    lastMotionPeak=now;
   }
-  lastMotionPeak = 0;
-  firstMotionDirection = null;
 }
 function startMotionNavigation(){
   if(!('DeviceMotionEvent' in window)) return;
+  window.removeEventListener('devicemotion',handleDirectionalMotion);
   window.addEventListener('devicemotion',handleDirectionalMotion,{passive:true});
 }
-if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
+if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
   document.getElementById('motionMenuBtn').addEventListener('click',async()=>{
     if(motionPermissionGranted) return;
     try{
-      const permission = await DeviceMotionEvent.requestPermission();
-      if(permission === 'granted'){motionPermissionGranted=true;startMotionNavigation();}
+      const permission=await DeviceMotionEvent.requestPermission();
+      if(permission==='granted'){motionPermissionGranted=true;startMotionNavigation();}
     }catch(error){console.warn('Motion permission was not granted:',error);}
   },{once:true});
 }else{
