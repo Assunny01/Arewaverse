@@ -1019,6 +1019,7 @@ let firstMotionDirection = null;
 let motionCooldownUntil = 0;
 let motionPermissionGranted = false;
 let motionWasAboveThreshold = false;
+let gravityBaseline = null;
 const motionMenus = {
   east: {title:'EAST · QUICK PANEL', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
@@ -1062,31 +1063,65 @@ motionLinks.addEventListener('click',async event=>{
     window.location.href='login.html';
   }
 });
-/* Count two distinct shake peaks, not two consecutive sensor readings. */
+/* Detect two separate directional movement peaks.
+   Android commonly exposes accelerationIncludingGravity, so remove the slow gravity baseline first. */
 function handleDirectionalMotion(event){
-  if(Date.now()<motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
-  const a=event.acceleration || event.accelerationIncludingGravity;
-  if(!a) return;
-  const x=Number(a.x)||0, y=Number(a.y)||0;
-  const strength=Math.max(Math.abs(x),Math.abs(y));
-  if(strength<16){motionWasAboveThreshold=false;return;}
-  if(motionWasAboveThreshold) return;
-  motionWasAboveThreshold=true;
-  const direction=Math.abs(x)>=Math.abs(y) ? (x>0?'east':'west') : (y<0?'north':'south');
-  const now=Date.now();
-  if(!lastMotionPeak || now-lastMotionPeak>1100){
-    firstMotionDirection=direction;
-    lastMotionPeak=now;
+  const now = Date.now();
+  if(now < motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
+
+  const direct = event.acceleration;
+  const inclusive = event.accelerationIncludingGravity;
+  const source = direct && (direct.x !== null || direct.y !== null) ? direct : inclusive;
+  if(!source) return;
+
+  const rawX = Number(source.x);
+  const rawY = Number(source.y);
+  if(!Number.isFinite(rawX) || !Number.isFinite(rawY)) return;
+
+  let x = rawX;
+  let y = rawY;
+  if(source === inclusive){
+    if(!gravityBaseline){
+      gravityBaseline = {x:rawX,y:rawY};
+      return;
+    }
+    gravityBaseline.x = gravityBaseline.x * 0.92 + rawX * 0.08;
+    gravityBaseline.y = gravityBaseline.y * 0.92 + rawY * 0.08;
+    x = rawX - gravityBaseline.x;
+    y = rawY - gravityBaseline.y;
+  }
+
+  const strength = Math.hypot(x,y);
+  if(strength < 3.5){
+    motionWasAboveThreshold = false;
+    if(lastMotionPeak && now-lastMotionPeak > 1300){
+      lastMotionPeak = 0;
+      firstMotionDirection = null;
+    }
     return;
   }
-  if(direction===firstMotionDirection){
-    motionCooldownUntil=now+1600;
-    lastMotionPeak=0;
-    firstMotionDirection=null;
+  if(strength < 7.5 || motionWasAboveThreshold) return;
+
+  motionWasAboveThreshold = true;
+  const direction = Math.abs(x) >= Math.abs(y)
+    ? (x > 0 ? 'east' : 'west')
+    : (y < 0 ? 'north' : 'south');
+
+  if(!lastMotionPeak || now-lastMotionPeak > 1300){
+    firstMotionDirection = direction;
+    lastMotionPeak = now;
+    return;
+  }
+
+  if(direction === firstMotionDirection){
+    motionCooldownUntil = now + 1800;
+    lastMotionPeak = 0;
+    firstMotionDirection = null;
+    motionWasAboveThreshold = false;
     openMotionPanel(direction);
   }else{
-    firstMotionDirection=direction;
-    lastMotionPeak=now;
+    firstMotionDirection = direction;
+    lastMotionPeak = now;
   }
 }
 function startMotionNavigation(){
