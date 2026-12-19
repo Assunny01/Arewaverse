@@ -458,6 +458,20 @@ button{font-family:inherit;cursor:pointer}
 .motion-backdrop.open{opacity:1;pointer-events:auto}
 .motion-drawer{position:fixed;z-index:81;top:0;bottom:0;left:0;width:min(340px,88vw);padding:22px;background:#0B1B30;border-right:1px solid var(--line);transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto;box-shadow:15px 0 45px rgba(0,0,0,.25)}
 .motion-drawer.open{transform:translateX(0)}
+/* Each motion direction has its own panel entrance and layout. */
+.motion-drawer.from-east{left:auto;right:0;border-right:0;border-left:1px solid var(--line);transform:translateX(105%)}
+.motion-drawer.from-east.open{transform:translateX(0)}
+.motion-drawer.from-north{left:0;right:0;top:0;bottom:auto;width:100%;max-height:78vh;border-right:0;border-bottom:1px solid var(--line);border-radius:0 0 18px 18px;transform:translateY(-105%)}
+.motion-drawer.from-north.open{transform:translateY(0)}
+.motion-drawer.from-south{left:0;right:0;top:auto;bottom:0;width:100%;max-height:78vh;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%)}
+.motion-drawer.from-south.open{transform:translateY(0)}
+.motion-panel-intro{color:var(--muted);font-size:13px;line-height:1.6;margin:-8px 0 18px}
+.motion-panel-kicker{color:var(--muted);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:7px}
+.motion-drawer[data-direction="west"] .motion-drawer-title{color:#8fc7ff}
+.motion-drawer[data-direction="north"] .motion-drawer-title{color:#9fe0b2}
+.motion-drawer[data-direction="south"] .motion-drawer-title{color:#e9c77d}
+.motion-drawer[data-direction="east"] .motion-drawer-title{color:var(--gold)}
+@media(max-width:650px){.motion-drawer.from-north,.motion-drawer.from-south{padding:18px 16px;}}
 .motion-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
 .motion-drawer-title{color:var(--gold);font-weight:800;letter-spacing:1px}
 .motion-close{background:transparent;color:var(--white);border:1px solid var(--line);border-radius:50%;width:36px;height:36px;font-size:18px}
@@ -999,11 +1013,21 @@ const motionMenus = {
 };
 function openMotionPanel(direction='east'){
   const menu = motionMenus[direction] || motionMenus.east;
-  motionLinks.innerHTML = '<div class="section-heading">'+menu.title+'</div>' + menu.links.map(([label,href]) =>
+  motionDrawer.classList.remove('from-east','from-west','from-north','from-south');
+  motionDrawer.classList.add('from-' + direction);
+  motionDrawer.dataset.direction = direction;
+  const panelCopy = {
+    east: {kicker:'ACCOUNT CENTRE', intro:'Your personal space. Manage your identity, preferences and account security.'},
+    west: {kicker:'YOUR CONTRIBUTIONS', intro:'Everything you create and share in AREWAVERSE, organised in one place.'},
+    north: {kicker:'DISCOVER THE WORLD', intro:'Find people, knowledge, culture, businesses and opportunities across the ecosystem.'},
+    south: {kicker:'YOUR HOME SPACE', intro:'Return to the community feed and continue the conversations that matter.'}
+  }[direction] || {kicker:'ACCOUNT CENTRE',intro:'Your AREWAVERSE quick panel.'};
+  const links = menu.links.map(([label,href],index) =>
     href === '#logout'
       ? '<button class="motion-logout" type="button" data-motion-logout>↪ '+label+'</button>'
-      : '<a href="'+href+'">'+label+' →</a>'
+      : '<a href="'+href+'"><span>'+String(index+1).padStart(2,'0')+'</span> '+label+' →</a>'
   ).join('');
+  motionLinks.innerHTML = '<div class="motion-panel-kicker">'+panelCopy.kicker+'</div><div class="section-heading">'+menu.title+'</div><p class="motion-panel-intro">'+panelCopy.intro+'</p>' + links;
   motionDrawer.classList.add('open');
   motionBackdrop.classList.add('open');
   motionDrawer.setAttribute('aria-hidden','false');
