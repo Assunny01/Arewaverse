@@ -405,7 +405,22 @@ button{font-family:inherit;cursor:pointer}
   }
   .right-column{display:none}
 }
+.top-navigation{display:none}
 @media(max-width:650px){
+  .top-navigation{
+    display:flex;position:sticky;top:60px;z-index:19;
+    align-items:center;gap:8px;overflow-x:auto;white-space:nowrap;
+    padding:9px 12px;background:#0B1B30;
+    border-bottom:1px solid var(--line);scrollbar-width:none;
+  }
+  .top-navigation::-webkit-scrollbar{display:none}
+  .top-navigation a{
+    flex:0 0 auto;padding:8px 13px;border-radius:18px;
+    color:var(--muted);font-size:12px;font-weight:600;
+  }
+  .top-navigation a.active,.top-navigation a:hover{
+    background:#1B3553;color:var(--gold);
+  }
   .topbar{
     height:60px;
     padding:0 13px;
@@ -524,6 +539,14 @@ button{font-family:inherit;cursor:pointer}
     <button class="logout-button" id="logoutBtn" type="button">Logout</button>
   </div>
 </header>
+
+<nav class="top-navigation" aria-label="Main navigation">
+  <a class="active" href="dashboard.html">Home</a>
+  <a href="people.html">People</a>
+  <a href="#explore">Explore</a>
+  <a href="#create">Create</a>
+  <a href="profile.html">Profile</a>
+</nav>
 
 <div class="layout">
 
