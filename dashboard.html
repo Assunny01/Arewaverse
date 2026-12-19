@@ -487,6 +487,7 @@ button{font-family:inherit;cursor:pointer}
 .motion-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:80;opacity:0;pointer-events:none;transition:opacity .22s}
 .motion-backdrop.open{opacity:1;pointer-events:auto}
 .motion-drawer{position:fixed;z-index:81;top:0;bottom:0;left:0;width:min(340px,88vw);padding:22px;background:#0B1B30;border-right:1px solid var(--line);transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto;box-shadow:15px 0 45px rgba(0,0,0,.25)}
+.motion-drawer{touch-action:pan-y}
 .motion-drawer.open{transform:translateX(0)}
 /* Every direction opens as a full-screen overlay; the feed is fully covered, never resized. */
 .motion-drawer.from-west,.motion-drawer.from-east,.motion-drawer.from-north,.motion-drawer.from-south{
@@ -1081,6 +1082,41 @@ function closeMotionPanel(){
 document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('east'));
 document.getElementById('motionClose').addEventListener('click',closeMotionPanel);
 motionBackdrop.addEventListener('click',closeMotionPanel);
+
+/* Facebook-style edge swipe: drag from the left screen edge to open,
+   then swipe left anywhere on the open panel to close. */
+let panelSwipeStartX = null;
+let panelSwipeStartY = null;
+document.addEventListener('pointerdown',event=>{
+  if(event.pointerType !== 'touch') return;
+  const panelIsOpen = motionDrawer.classList.contains('open');
+  if(panelIsOpen || event.clientX <= 28){
+    panelSwipeStartX = event.clientX;
+    panelSwipeStartY = event.clientY;
+  }else{
+    panelSwipeStartX = null;
+    panelSwipeStartY = null;
+  }
+},{passive:true});
+document.addEventListener('pointerup',event=>{
+  if(panelSwipeStartX === null || panelSwipeStartY === null) return;
+  const dx = event.clientX - panelSwipeStartX;
+  const dy = event.clientY - panelSwipeStartY;
+  const panelIsOpen = motionDrawer.classList.contains('open');
+  if(Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.25){
+    if(!panelIsOpen && panelSwipeStartX <= 28 && dx > 0){
+      openMotionPanel('east');
+    }else if(panelIsOpen && dx < 0){
+      closeMotionPanel();
+    }
+  }
+  panelSwipeStartX = null;
+  panelSwipeStartY = null;
+},{passive:true});
+document.addEventListener('pointercancel',()=>{
+  panelSwipeStartX = null;
+  panelSwipeStartY = null;
+},{passive:true});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMotionPanel();});
 motionLinks.addEventListener('click',async event=>{
   if(event.target.closest('[data-motion-logout]')){
