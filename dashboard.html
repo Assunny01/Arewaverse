@@ -516,6 +516,7 @@ button{font-family:inherit;cursor:pointer}
     <a class="top-link" href="people.html">People</a>
     <button class="icon-button" aria-label="Notifications">♧</button>
     <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ Menu</button>
+    <span id="motionStatus" aria-live="polite" style="font-size:10px;color:var(--muted);white-space:nowrap">Motion: checking</span>
     <img class="small-avatar" id="topAvatar" alt="Profile">
     <button class="logout-button" id="logoutBtn" type="button">Logout</button>
   </div>
@@ -1020,6 +1021,9 @@ let motionCooldownUntil = 0;
 let motionPermissionGranted = false;
 let motionWasAboveThreshold = false;
 let gravityBaseline = null;
+const motionStatus = document.getElementById('motionStatus');
+let motionEventCount = 0;
+function setMotionStatus(message){ if(motionStatus) motionStatus.textContent = 'Motion: ' + message; }
 const motionMenus = {
   east: {title:'EAST · QUICK PANEL', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
@@ -1066,6 +1070,8 @@ motionLinks.addEventListener('click',async event=>{
 /* Detect two separate directional movement pulses.
    Prefer true acceleration when available; otherwise remove gravity from the inclusive sensor. */
 function handleDirectionalMotion(event){
+  motionEventCount++;
+  if(motionEventCount === 1) setMotionStatus('sensor active');
   const now = Date.now();
   if(now < motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
 
@@ -1128,9 +1134,10 @@ function handleDirectionalMotion(event){
   }
 }
 function startMotionNavigation(){
-  if(!('DeviceMotionEvent' in window)) return;
+  if(!('DeviceMotionEvent' in window)){ setMotionStatus('not supported'); return; }
   window.removeEventListener('devicemotion',handleDirectionalMotion);
   window.addEventListener('devicemotion',handleDirectionalMotion,{passive:true});
+  setMotionStatus('listening');
 }
 if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
   document.getElementById('motionMenuBtn').addEventListener('click',async()=>{
@@ -1138,11 +1145,13 @@ if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPer
     try{
       const permission=await DeviceMotionEvent.requestPermission();
       if(permission==='granted'){motionPermissionGranted=true;startMotionNavigation();}
-    }catch(error){console.warn('Motion permission was not granted:',error);}
+      else setMotionStatus('permission denied');
+    }catch(error){console.warn('Motion permission was not granted:',error);setMotionStatus('permission error');}
   },{once:true});
 }else{
   startMotionNavigation();
 }
+if(!('DeviceMotionEvent' in window)) setMotionStatus('not supported');
 
 loadDashboard();
 </script>
