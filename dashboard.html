@@ -397,7 +397,15 @@ button{font-family:inherit;cursor:pointer}
 }
 
 /* MOBILE NAV */
-.mobile-nav{display:none}
+.mobile-nav{
+  display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;
+  justify-content:space-between;align-items:center;
+  min-height:64px;padding:9px 18px calc(9px + env(safe-area-inset-bottom));
+  background:#0B1B30;border-top:1px solid var(--line);
+}
+.mobile-brand{color:var(--gold);font-weight:800;letter-spacing:1.5px;font-size:15px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.mobile-nav .motion-menu-btn{min-width:94px;min-height:42px}
 
 @media(max-width:1000px){
   .layout{
@@ -433,8 +441,8 @@ button{font-family:inherit;cursor:pointer}
     bottom:0;
     left:0;
     right:0;
-    z-index:30;
-    justify-content:space-around;
+    z-index:70;
+    justify-content:space-between;
     align-items:center;
     background:#0B1B30;
     border-top:1px solid var(--line);
@@ -515,7 +523,6 @@ button{font-family:inherit;cursor:pointer}
     <a class="top-link" href="dashboard.html">Home</a>
     <a class="top-link" href="people.html">People</a>
     <button class="icon-button" aria-label="Notifications">♧</button>
-    <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ Menu</button>
     <span id="motionStatus" aria-live="polite" style="font-size:10px;color:var(--muted);white-space:nowrap">Motion: checking</span>
     <img class="small-avatar" id="topAvatar" alt="Profile">
     <button class="logout-button" id="logoutBtn" type="button">Logout</button>
@@ -682,23 +689,10 @@ button{font-family:inherit;cursor:pointer}
   <p class="motion-hint">Motion navigation: double-move your phone right, left, up or down. A menu button is always available if motion sensing is unsupported or disabled.</p>
 </aside>
 
-<!-- MOBILE BOTTOM NAVIGATION -->
-<nav class="mobile-nav">
-  <a class="active" href="dashboard.html">
-    <span>⌂</span>Home
-  </a>
-  <a href="people.html">
-    <span>♙</span>People
-  </a>
-  <a href="#explore">
-    <span>⌕</span>Explore
-  </a>
-  <a href="#contributions">
-    <span>＋</span>Create
-  </a>
-  <a href="profile.html">
-    <span>◎</span>Profile
-  </a>
+<!-- FIXED BOTTOM BRAND BAR -->
+<nav class="mobile-nav" aria-label="AREWAVERSE quick access">
+  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰ <span>Menu</span></button>
+  <div class="mobile-brand">AREWAVERSE</div>
 </nav>
 
 <script type="module">
