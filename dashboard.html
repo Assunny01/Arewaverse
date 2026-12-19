@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AREWAVERSE | Home</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 
 <style>
 :root{
@@ -635,13 +635,15 @@ button{font-family:inherit;cursor:pointer}
   </a>
 </nav>
 
-<script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
 const SUPABASE_URL = 'https://mchsdzxfwvblpqqqarvz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
 let currentUserId = null;
 
-const supabase = window.supabase.createClient(
+const supabase = createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
@@ -834,37 +836,36 @@ async function publishPost(){
   button.textContent = 'Publishing...';
   message.textContent = '';
 
-  const {data:{user},error:userError} = await supabase.auth.getUser();
-  if(userError || !user){
-    message.textContent = 'Your session has expired. Please sign in again.';
-    button.disabled = false;
-    button.textContent = 'Publish';
-    return;
-  }
+  try {
+    const {data:{user},error:userError} = await supabase.auth.getUser();
+    if(userError) throw userError;
+    if(!user){
+      message.textContent = 'Your session has expired. Please sign in again.';
+      return;
+    }
 
-  const {error} = await supabase.from('posts').insert({
-    author_id:user.id,
-    post_type:typeInput.value,
-    content,
-    visibility:visibilityInput.value,
-    status:'published'
-  });
+    const {error} = await supabase.from('posts').insert({
+      author_id:user.id,
+      post_type:typeInput.value,
+      content,
+      visibility:visibilityInput.value,
+      status:'published'
+    });
 
-  if(error){
+    if(error) throw error;
+
+    contentInput.value = '';
+    typeInput.value = 'general';
+    visibilityInput.value = 'public';
+    message.textContent = 'Your contribution has been published.';
+    await loadFeed();
+  } catch(error) {
     console.error('Post publishing failed:',error);
-    message.textContent = 'Post was not published: ' + error.message;
+    message.textContent = 'Post was not published: ' + (error?.message || 'Please check your connection and try again.');
+  } finally {
     button.disabled = false;
     button.textContent = 'Publish';
-    return;
   }
-
-  contentInput.value = '';
-  typeInput.value = 'general';
-  visibilityInput.value = 'public';
-  message.textContent = 'Your contribution has been published.';
-  button.disabled = false;
-  button.textContent = 'Publish';
-  await loadFeed();
 }
 
 document.getElementById('feedCategories').addEventListener('click',event=>{
