@@ -1053,7 +1053,8 @@ window.alert('PROFILE QUERY FINISHED');
   document.getElementById('drawerUsername').textContent = '@' + username;
 
   await loadSavedDraft();
-  await loadFeed();
+window.alert('SAVED DRAFT FINISHED');
+await loadFeed();
   window.clearTimeout(splashFailsafe);
   hideSplash();
 }
