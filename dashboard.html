@@ -211,6 +211,42 @@ button{font-family:inherit;cursor:pointer}
   font-size:13px;
   margin-top:6px;
 }
+.composer-launcher{
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:13px;margin-bottom:17px;
+}
+.composer-launch-button{
+  width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+  background:transparent;border:0;color:var(--muted);font-size:13px;padding:2px;
+}
+.composer-launch-button span{flex:1;background:#0B1B30;border:1px solid var(--line);border-radius:24px;padding:13px 16px}
+.composer-launch-button strong{color:var(--gold);font-size:22px}
+.post-modal-backdrop{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.72);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+}
+.post-modal-backdrop[hidden]{display:none}
+.post-modal{
+  width:min(620px,100%);max-height:90vh;max-height:90dvh;overflow-y:auto;
+  background:var(--navy);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 24px 80px rgba(0,0,0,.45);padding:17px;
+}
+.post-modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.post-modal-header h2{font-size:18px;margin:0;color:var(--white)}
+.post-modal-close{
+  width:35px;height:35px;border-radius:50%;border:1px solid var(--line);
+  background:var(--panel);color:var(--white);font-size:23px;line-height:1;
+}
+.post-modal .composer{margin:0;border:0;padding:0;background:transparent}
+.post-modal .composer-controls{margin-left:0}
+.post-modal .composer-message{margin-left:0}
+.post-modal .composer-actions{justify-content:flex-start}
+@media(max-width:650px){
+  .post-modal-backdrop{padding:8px;align-items:flex-end}
+  .post-modal{max-height:94vh;max-height:94dvh;border-radius:16px 16px 0 0;padding:15px}
+  .composer-launcher{padding:11px}
+  .composer-launch-button .profile-photo{width:40px;height:40px}
+}
 .composer{
   background:var(--panel);
   border:1px solid var(--line);
@@ -620,7 +656,21 @@ button{font-family:inherit;cursor:pointer}
       <button class="feed-category" type="button" data-category="photo" aria-pressed="false">Photos</button>
     </nav>
 
-    <section class="composer" id="create">
+    <section class="composer-launcher" id="create">
+      <button class="composer-launch-button" id="openPostComposer" type="button">
+        <img class="profile-photo" id="composerAvatar" alt="Profile">
+        <span>Share something meaningful with AREWAVERSE...</span>
+        <strong>＋</strong>
+      </button>
+    </section>
+
+    <div class="post-modal-backdrop" id="postModalBackdrop" hidden>
+      <section class="post-modal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle">
+        <div class="post-modal-header">
+          <h2 id="postModalTitle">Create a post</h2>
+          <button class="post-modal-close" id="closePostComposer" type="button" aria-label="Close">×</button>
+        </div>
+      <section class="composer" id="postComposer">
       <div class="composer-top">
         <img class="profile-photo" id="composerAvatar" alt="Profile">
         <textarea
@@ -663,6 +713,8 @@ button{font-family:inherit;cursor:pointer}
       </div>
       <p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
     </section>
+      </section>
+    </div>
 
     <section id="feedPosts" aria-live="polite">
       <div class="empty-feed" id="feedEmpty">
@@ -985,6 +1037,7 @@ async function publishPost(){
     document.getElementById('composerOptions').hidden = true;
     document.getElementById('composerOptionsBtn').setAttribute('aria-expanded','false');
     message.textContent = 'Your contribution has been published.';
+    closePostComposer();
     await loadFeed();
   } catch(error) {
     console.error('Post publishing failed:',error);
@@ -1056,6 +1109,21 @@ document.getElementById('feedPosts').addEventListener('submit',async event=>{
   if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
 });
 
+function openPostComposer(){
+  const backdrop = document.getElementById('postModalBackdrop');
+  backdrop.hidden = false;
+  document.body.style.overflow = 'hidden';
+  document.getElementById('postContent').focus();
+}
+function closePostComposer(){
+  document.getElementById('postModalBackdrop').hidden = true;
+  document.body.style.overflow = '';
+}
+document.getElementById('openPostComposer').addEventListener('click',openPostComposer);
+document.getElementById('closePostComposer').addEventListener('click',closePostComposer);
+document.getElementById('postModalBackdrop').addEventListener('click',event=>{
+  if(event.target.id === 'postModalBackdrop') closePostComposer();
+});
 document.getElementById('composerOptionsBtn').addEventListener('click',()=>{
   const panel = document.getElementById('composerOptions');
   const opening = panel.hidden;
@@ -1201,7 +1269,12 @@ document.addEventListener('pointercancel',()=>{
   panelSwipeStartX = null;
   panelSwipeStartY = null;
 },{passive:true});
-document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMotionPanel();});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    closeMotionPanel();
+    if(!document.getElementById('postModalBackdrop').hidden) closePostComposer();
+  }
+});
 motionLinks.addEventListener('click',async event=>{
   if(event.target.closest('[data-motion-logout]')){
     await supabase.auth.signOut();
