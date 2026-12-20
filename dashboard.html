@@ -1349,8 +1349,12 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
           });
       if(result.error) throw result.error;
 
-      // Refresh the feed without keeping the Like button disabled while it reloads.
-      void loadFeed();
+      // Update this post in place; do not reload the entire feed after a reaction.
+      const currentCount = Number((button.textContent.match(/(\\d+)\\s*$/) || [])[1] || 0);
+      const nextCount = Math.max(0, currentCount + (existing ? -1 : 1));
+      button.classList.toggle('active', !existing);
+      button.setAttribute('aria-pressed', existing ? 'false' : 'true');
+      button.textContent = '♥ ' + (existing ? 'Like' : 'Liked') + ' · ' + nextCount;
     }catch(error){
       console.error('Reaction failed:',error);
       button.textContent = 'Like failed · Retry';
