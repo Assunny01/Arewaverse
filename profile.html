@@ -136,6 +136,12 @@ a { color:inherit; text-decoration:none; }
   max-width:680px;
 }
 
+.profile-kicker{color:var(--gold);font-size:10px;font-weight:800;letter-spacing:1.7px;margin:0 0 7px}
+.profile-stats{display:flex;gap:0;flex-wrap:wrap;margin:18px 0 12px;padding:14px 0;border-top:1px solid rgba(234,240,248,.1);border-bottom:1px solid rgba(234,240,248,.1)}
+.profile-stat{min-width:115px;padding:2px 20px 2px 0;margin-right:20px;border-right:1px solid rgba(234,240,248,.1)}
+.profile-stat:last-child{border-right:0}
+.profile-stat strong{display:block;color:var(--white);font-size:20px;line-height:1.2}
+.profile-stat span{display:block;color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:.3px}
 .profile-actions {
   display:flex;
   gap:10px;
@@ -169,9 +175,13 @@ a { color:inherit; text-decoration:none; }
   scrollbar-width:none;
 }
 
-.profile-tabs span{
+.profile-tabs a{
   flex:0 0 auto;padding:9px 14px;border:1px solid transparent;
   border-radius:18px;background:rgba(7,20,38,.34);
+}
+.profile-tabs a{
+  flex:0 0 auto;padding:9px 14px;border:1px solid transparent;
+  border-radius:18px;background:rgba(7,20,38,.34);color:var(--muted);
 }
 .profile-tabs .active {
   color:var(--navy);
@@ -235,6 +245,8 @@ a { color:inherit; text-decoration:none; }
   .name { font-size:19px; }
   .name-area { padding-bottom:5px; }
   .profile-tabs { gap:7px; }
+  .profile-stat{min-width:105px;margin-right:14px;padding-right:14px}
+  .profile-stat strong{font-size:18px}
   .section { padding:18px; }
   .action { padding:10px 15px; }
 }
@@ -259,6 +271,7 @@ a { color:inherit; text-decoration:none; }
         <div class="avatar-wrap"><img class="avatar" id="avatar" alt="Profile photo"><span class="avatar-fallback" id="avatarFallback">A</span></div>
 
         <div class="name-area">
+          <div class="profile-kicker">AREWAVERSE MEMBER</div>
           <div class="name" id="displayName">Loading...</div>
           <div class="username" id="username">@member</div>
         </div>
@@ -273,12 +286,14 @@ a { color:inherit; text-decoration:none; }
         <button class="action" id="shareBtn">Share Profile</button>
       </div>
 
-      <nav class="profile-tabs">
-        <span class="active">Overview</span>
-        <span>Posts</span>
-        <span>Videos</span>
-        <span>Articles</span>
-        <span>Projects</span>
+      <div class="profile-stats" aria-label="Profile statistics">
+        <div class="profile-stat"><strong id="contributionCount">—</strong><span>CONTRIBUTIONS</span></div>
+        <div class="profile-stat"><strong>AREWA</strong><span>COMMUNITY</span></div>
+      </div>
+
+      <nav class="profile-tabs" aria-label="Profile sections">
+        <a class="active" href="#aboutSection">About</a>
+        <a href="#contributionsSection">Contributions</a>
       </nav>
 
     </div>
@@ -397,6 +412,7 @@ async function loadProfile() {
     return;
   }
 
+  document.getElementById('contributionCount').textContent = String(myPosts.length);
   if(!myPosts || myPosts.length===0){
     postsBox.innerHTML = '<p class="empty">Your published contributions will appear here.</p>';
     return;
