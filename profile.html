@@ -327,7 +327,7 @@ async function loadProfile() {
 
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('username, display_name, bio, avatar_url')
+    .select('id, username, display_name, bio, avatar_url')
     .eq('id', user.id)
     .single();
 
@@ -378,18 +378,20 @@ async function loadProfile() {
 
   const postsBox = document.getElementById('profilePosts');
   postsBox.innerHTML = '<p class="empty">Loading your contributions...</p>';
-  const {data:myPosts,error:postsError} = await supabase
+  const {data:allMyPosts,error:postsError} = await supabase
     .from('posts')
-    .select('id,post_type,content,visibility,location,created_at')
-    .eq('author_id',user.id)
-    .eq('status','published')
-    .is('deleted_at',null)
+    .select('id,author_id,post_type,content,visibility,location,status,deleted_at,created_at')
+    .eq('author_id',profile.id)
     .order('created_at',{ascending:false})
-    .limit(50);
+    .limit(100);
+
+  const myPosts = (allMyPosts || []).filter(post =>
+    post.status === 'published' && !post.deleted_at
+  );
 
   if(postsError){
     console.error('Profile contributions failed:',postsError);
-    postsBox.innerHTML = '<p class="empty">Your contributions could not load right now. Please refresh to try again.</p>';
+    postsBox.innerHTML = '<p class="empty">Contributions could not load: '+escapeProfileText(postsError.message || 'Database request failed')+'</p>';
     return;
   }
 
