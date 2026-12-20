@@ -1287,6 +1287,7 @@ function syncComposerMenuLabels(){
 }
 
 async function loadSavedDraft(){
+ window.alert('SAVED DRAFT FUNCTION STARTED');
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)return;
   const {data,error}=await supabase.from('posts')
