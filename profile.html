@@ -85,19 +85,14 @@ a { color:inherit; text-decoration:none; }
   margin-top:-48px;
 }
 
-.avatar {
-  width:115px;
-  height:115px;
-  border-radius:50%;
-  border:4px solid var(--panel);
-  background:var(--blue);
-  color:var(--gold);
-  display:grid;
-  place-items:center;
-  font-size:40px;
-  font-weight:bold;
-  object-fit:cover;
+.avatar-wrap{
+  position:relative;width:115px;height:115px;flex:0 0 115px;
+  border-radius:50%;border:4px solid var(--panel);background:var(--blue);
+  display:grid;place-items:center;overflow:hidden;color:var(--gold);
+  font-size:40px;font-weight:bold;
 }
+.avatar{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.avatar-fallback{display:none;position:absolute;inset:0;place-items:center;color:var(--gold);font-size:40px;font-weight:bold}
 
 .name-area { padding-bottom:8px; }
 
@@ -193,7 +188,8 @@ a { color:inherit; text-decoration:none; }
   .container { margin:18px auto; }
   .cover { height:135px; }
   .profile-content { padding:0 15px 20px; }
-  .avatar { width:90px; height:90px; font-size:32px; }
+  .avatar-wrap { width:90px; height:90px; flex-basis:90px; }
+  .avatar-fallback { font-size:32px; }
   .identity { gap:12px; }
   .name { font-size:19px; }
   .profile-tabs { gap:20px; }
@@ -222,7 +218,7 @@ a { color:inherit; text-decoration:none; }
     <div class="profile-content">
 
       <div class="identity">
-        <img class="avatar" id="avatar" alt="Profile photo">
+        <div class="avatar-wrap"><img class="avatar" id="avatar" alt="Profile photo"><span class="avatar-fallback" id="avatarFallback">A</span></div>
 
         <div class="name-area">
           <div class="name" id="displayName">Loading...</div>
@@ -322,16 +318,23 @@ async function loadProfile() {
     profile.bio || 'This member has not added information yet.';
 
   const avatar = document.getElementById('avatar');
+  const avatarFallback = document.getElementById('avatarFallback');
+  avatarFallback.textContent = name.trim().charAt(0).toUpperCase() || 'A';
+
+  const showAvatarFallback = () => {
+    avatar.style.display = 'none';
+    avatarFallback.style.display = 'grid';
+  };
 
   if (profile.avatar_url) {
-    avatar.src = profile.avatar_url;
-
-    avatar.onerror = () => {
-      avatar.removeAttribute('src');
-      avatar.alt = name.charAt(0).toUpperCase();
+    avatar.onload = () => {
+      avatar.style.display = 'block';
+      avatarFallback.style.display = 'none';
     };
+    avatar.onerror = showAvatarFallback;
+    avatar.src = profile.avatar_url;
   } else {
-    avatar.alt = name.charAt(0).toUpperCase();
+    showAvatarFallback();
   }
 
   status.textContent = 'Profile loaded successfully.';
