@@ -360,6 +360,20 @@ button{font-family:inherit;cursor:pointer}
 .composer-select-hidden{display:none!important}
 @media(max-width:650px){.composer-controls{margin:13px 0 0}.composer-menu-trigger{min-height:48px}}
 
+
+/* Unified post settings menu and two-step publishing flow */
+.composer-writing-area{position:relative;flex:1;min-width:0}
+.composer-writing-area .composer-input{display:block;width:100%;padding-right:48px;min-height:112px;border-radius:24px}
+.composer-settings-toggle{position:absolute;right:12px;top:12px;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#142B46;color:var(--gold);font-size:19px;display:grid;place-items:center}
+.composer-settings-toggle[aria-expanded="true"]{background:var(--gold);color:var(--navy)}
+#composerOptions{margin:12px 0 0 60px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#10233B;display:grid;gap:9px}
+#composerOptions[hidden],#composerFinalActions[hidden]{display:none!important}
+#composerOptions .composer-menu-trigger{background:#0B1B30}
+.composer-next-row{display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.composer-next-button{min-width:112px}
+.composer-footer{background:var(--panel)}
+@media(max-width:650px){#composerOptions{margin-left:0}.composer-writing-area .composer-input{min-height:132px}.composer-settings-toggle{right:10px;top:10px}}
+
 /* CREATE POST + FEED POSTS */
 .composer-controls{
   display:flex;
@@ -763,17 +777,20 @@ button{font-family:inherit;cursor:pointer}
       <section class="composer" id="postComposer">
       <div class="composer-top">
         <img class="profile-photo" id="composerAvatar" alt="Profile">
-        <textarea
-          class="composer-input"
-          id="postContent"
-          rows="3"
-          maxlength="5000"
-          placeholder="Share something meaningful with AREWAVERSE..."
-          aria-label="Write your post"
-        ></textarea>
+        <div class="composer-writing-area">
+          <textarea
+            class="composer-input"
+            id="postContent"
+            rows="3"
+            maxlength="5000"
+            placeholder="Share something meaningful with AREWAVERSE..."
+            aria-label="Write your post"
+          ></textarea>
+          <button class="composer-settings-toggle" id="composerSettingsToggle" type="button" aria-expanded="false" aria-controls="composerOptions" aria-label="Contribution settings">☰</button>
+        </div>
       </div>
 
-      <div class="composer-controls" id="composerOptions">
+      <div class="composer-controls" id="composerOptions" hidden>
         <div class="composer-menu-group">
           <button class="composer-menu-trigger" type="button" data-menu-target="typeMenu" aria-expanded="false">
             <span class="composer-menu-heading">Contribution type</span>
@@ -782,13 +799,11 @@ button{font-family:inherit;cursor:pointer}
           </button>
           <div class="composer-menu-panel" id="typeMenu" hidden>
             <button type="button" class="composer-menu-choice selected" data-select-id="postType" data-value="standard">General</button>
-            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="article">Article</button>
-            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="project">Project</button>
             <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="need_help">Need Help</button>
             <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="can_help">Can Help</button>
           </div>
           <select id="postType" class="composer-select-hidden" aria-hidden="true" tabindex="-1">
-            <option value="standard">General</option><option value="article">Article</option><option value="project">Project</option><option value="need_help">Need Help</option><option value="can_help">Can Help</option>
+            <option value="standard">General</option><option value="need_help">Need Help</option><option value="can_help">Can Help</option>
           </select>
         </div>
         <div class="composer-menu-group">
@@ -838,7 +853,10 @@ button{font-family:inherit;cursor:pointer}
           <p class="location-note" id="locationMessage" role="status"></p>
         </div>
       </div>
-      <div class="composer-footer">
+      <div class="composer-next-row">
+        <button class="create-button composer-next-button" id="composerNextBtn" type="button">Next →</button>
+      </div>
+      <div class="composer-footer" id="composerFinalActions" hidden>
         <button class="create-option" id="saveDraftBtn" type="button">Save Draft</button>
         <button class="create-button" id="createPostBtn" type="button">Publish Post</button>
       </div>
@@ -1366,6 +1384,20 @@ document.getElementById('currentLocationBtn').addEventListener('click',()=>{
   },{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 });
 document.getElementById('createPostBtn').addEventListener('click',publishPost);
+
+const composerSettingsToggle=document.getElementById('composerSettingsToggle');
+composerSettingsToggle.addEventListener('click',()=>{
+  const panel=document.getElementById('composerOptions');
+  const opening=panel.hidden;
+  panel.hidden=!opening;
+  composerSettingsToggle.setAttribute('aria-expanded',String(opening));
+});
+document.getElementById('composerNextBtn').addEventListener('click',()=>{
+  const actions=document.getElementById('composerFinalActions');
+  actions.hidden=false;
+  document.getElementById('composerNextBtn').hidden=true;
+  actions.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
 
 document.querySelectorAll('.composer-menu-trigger').forEach(trigger=>{
   trigger.addEventListener('click',()=>{
