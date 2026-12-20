@@ -374,6 +374,11 @@ button{font-family:inherit;cursor:pointer}
 .composer-location-input{flex:1;min-width:170px;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:18px;padding:10px 13px;font:inherit;font-size:12px}
 .location-note{width:100%;margin:0;color:var(--muted);font-size:11px}
 .post-location{color:var(--muted);font-size:11px;margin-top:8px}
+.post-mood{color:var(--gold);font-size:11px;margin-top:7px}
+.composer-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.composer-footer .create-option{border:1px solid var(--line);border-radius:20px;padding:9px 15px}
+.composer-controls{margin-left:0}
+@media(max-width:650px){.composer-controls{display:grid;grid-template-columns:1fr 1fr;align-items:center}.composer-footer{position:sticky;bottom:0;background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}}
 .post-card{
   position:relative;overflow:hidden;
   background:linear-gradient(145deg,#142B46 0%,#10233B 58%,#0B1B30 100%);
@@ -760,33 +765,47 @@ button{font-family:inherit;cursor:pointer}
         ></textarea>
       </div>
 
-      <div class="composer-controls" id="composerOptions" hidden>
-        <label class="composer-label" for="postType">Post type</label>
+      <div class="composer-controls" id="composerOptions">
+        <label class="composer-label" for="postType">Contribution type</label>
         <select id="postType" class="composer-select">
-          <option value="standard">General post</option>
+          <option value="standard">General</option>
           <option value="article">Article</option>
           <option value="project">Project</option>
+          <option value="need_help">Need Help</option>
+          <option value="can_help">Can Help</option>
         </select>
         <label class="composer-label" for="postVisibility">Audience</label>
         <select id="postVisibility" class="composer-select">
           <option value="public">Public</option>
           <option value="members">Members</option>
         </select>
-        <button class="create-button" id="createPostBtn" type="button">Publish</button>
+        <label class="composer-label" for="postMood">Mood</label>
+        <select id="postMood" class="composer-select">
+          <option value="">No mood</option>
+          <option value="happy">Happy</option>
+          <option value="grateful">Grateful</option>
+          <option value="motivated">Motivated</option>
+          <option value="thoughtful">Thoughtful</option>
+          <option value="inspired">Inspired</option>
+          <option value="low">Low</option>
+          <option value="focused">Focused</option>
+        </select>
       </div>
-
       <div class="composer-actions">
-        <button class="create-option" id="composerOptionsBtn" type="button" aria-expanded="false" aria-controls="composerOptions">⚙ Options</button>
         <span class="composer-hint">Share text, ideas and useful knowledge.</span>
+        <button class="create-option" id="locationToggleBtn" type="button" aria-expanded="true" aria-controls="locationControls">⌖ Location</button>
       </div>
       <div class="composer-location">
-        <button class="create-option" id="locationToggleBtn" type="button" aria-expanded="false" aria-controls="locationControls">⌖ Add location</button>
-        <div id="locationControls" class="location-controls" hidden>
-          <input id="postLocation" class="composer-location-input" type="text" maxlength="160" placeholder="Where are you? e.g. Kaduna, Nigeria" aria-label="Post location">
+        <div id="locationControls" class="location-controls">
+          <input id="postLocation" class="composer-location-input" type="text" maxlength="160" placeholder="Add a place (optional)" aria-label="Post location">
           <button class="create-option" id="currentLocationBtn" type="button">Use current location</button>
           <button class="create-option" id="clearLocationBtn" type="button">Remove</button>
           <p class="location-note" id="locationMessage" role="status"></p>
         </div>
+      </div>
+      <div class="composer-footer">
+        <button class="create-option" id="saveDraftBtn" type="button">Save Draft</button>
+        <button class="create-button" id="createPostBtn" type="button">Publish Post</button>
       </div>
       <p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
     </section>
@@ -877,6 +896,7 @@ const SUPABASE_URL = 'https://mchsdzxfwvblpqqqarvz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
 let currentUserId = null;
+let activeDraftId = null;
 
 const supabase = createClient(
   SUPABASE_URL,
@@ -1002,7 +1022,7 @@ async function loadFeed(){
 
   let query = supabase
     .from('posts')
-    .select('id, author_id, post_type, content, visibility, location, created_at, profiles(display_name, username, avatar_url)')
+    .select('id, author_id, post_type, content, visibility, location, mood, created_at, profiles(display_name, username, avatar_url)')
     .eq('status','published')
     .is('deleted_at',null)
     .in('visibility',['public','members']);
@@ -1068,6 +1088,7 @@ async function loadFeed(){
       </div>
       <div class="post-content">${escapeText(post.content)}</div>
       ${post.location ? '<div class="post-location">⌖ '+escapeText(post.location)+'</div>' : ''}
+      ${post.mood ? '<div class="post-mood">Feeling '+escapeText(post.mood)+'</div>' : ''}
       <div class="post-actions">
         <button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">♥ ${myReaction ? 'Liked' : 'Like'} · ${postReactions.length}</button>
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
