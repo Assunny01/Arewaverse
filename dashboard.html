@@ -345,6 +345,21 @@ button{font-family:inherit;cursor:pointer}
   opacity:.75;
 }
 
+
+/* Compact tap-to-open composer menus */
+.composer-controls{display:grid;grid-template-columns:1fr;gap:8px;margin:13px 0 0 60px;padding:0;background:transparent;border:0}
+.composer-menu-group{position:relative;min-width:0}
+.composer-menu-trigger{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#0B1B30;color:var(--white);font:inherit}
+.composer-menu-heading{font-size:13px;color:var(--muted);flex:1}
+.composer-menu-current{font-size:13px;color:var(--white)}
+.composer-menu-chevron{font-size:18px;color:var(--muted);margin-left:5px}
+.composer-menu-panel{display:grid;gap:3px;margin-top:6px;padding:7px;border:1px solid var(--line);border-radius:12px;background:#10243d;box-shadow:0 12px 28px rgba(0,0,0,.28)}
+.composer-menu-panel[hidden]{display:none}
+.composer-menu-choice{width:100%;text-align:left;border:0;border-radius:8px;padding:11px 12px;background:transparent;color:var(--white);font:inherit;font-size:13px}
+.composer-menu-choice:hover,.composer-menu-choice.selected{background:rgba(218,181,105,.13);color:var(--gold)}
+.composer-select-hidden{display:none!important}
+@media(max-width:650px){.composer-controls{margin:13px 0 0}.composer-menu-trigger{min-height:48px}}
+
 /* CREATE POST + FEED POSTS */
 .composer-controls{
   display:flex;
@@ -766,30 +781,57 @@ button{font-family:inherit;cursor:pointer}
       </div>
 
       <div class="composer-controls" id="composerOptions">
-        <label class="composer-label" for="postType">Contribution type</label>
-        <select id="postType" class="composer-select">
-          <option value="standard">General</option>
-          <option value="article">Article</option>
-          <option value="project">Project</option>
-          <option value="need_help">Need Help</option>
-          <option value="can_help">Can Help</option>
-        </select>
-        <label class="composer-label" for="postVisibility">Audience</label>
-        <select id="postVisibility" class="composer-select">
-          <option value="public">Public</option>
-          <option value="members">Members</option>
-        </select>
-        <label class="composer-label" for="postMood">Mood</label>
-        <select id="postMood" class="composer-select">
-          <option value="">No mood</option>
-          <option value="happy">Happy</option>
-          <option value="grateful">Grateful</option>
-          <option value="motivated">Motivated</option>
-          <option value="thoughtful">Thoughtful</option>
-          <option value="inspired">Inspired</option>
-          <option value="low">Low</option>
-          <option value="focused">Focused</option>
-        </select>
+        <div class="composer-menu-group">
+          <button class="composer-menu-trigger" type="button" data-menu-target="typeMenu" aria-expanded="false">
+            <span class="composer-menu-heading">Contribution type</span>
+            <span class="composer-menu-current" id="postTypeLabel">General</span>
+            <span class="composer-menu-chevron">⌄</span>
+          </button>
+          <div class="composer-menu-panel" id="typeMenu" hidden>
+            <button type="button" class="composer-menu-choice selected" data-select-id="postType" data-value="standard">General</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="article">Article</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="project">Project</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="need_help">Need Help</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="can_help">Can Help</button>
+          </div>
+          <select id="postType" class="composer-select-hidden" aria-hidden="true" tabindex="-1">
+            <option value="standard">General</option><option value="article">Article</option><option value="project">Project</option><option value="need_help">Need Help</option><option value="can_help">Can Help</option>
+          </select>
+        </div>
+        <div class="composer-menu-group">
+          <button class="composer-menu-trigger" type="button" data-menu-target="audienceMenu" aria-expanded="false">
+            <span class="composer-menu-heading">Audience</span>
+            <span class="composer-menu-current" id="postVisibilityLabel">Public</span>
+            <span class="composer-menu-chevron">⌄</span>
+          </button>
+          <div class="composer-menu-panel" id="audienceMenu" hidden>
+            <button type="button" class="composer-menu-choice selected" data-select-id="postVisibility" data-value="public">Public</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postVisibility" data-value="members">Members</button>
+          </div>
+          <select id="postVisibility" class="composer-select-hidden" aria-hidden="true" tabindex="-1">
+            <option value="public">Public</option><option value="members">Members</option>
+          </select>
+        </div>
+        <div class="composer-menu-group">
+          <button class="composer-menu-trigger" type="button" data-menu-target="moodMenu" aria-expanded="false">
+            <span class="composer-menu-heading">Mood</span>
+            <span class="composer-menu-current" id="postMoodLabel">No mood</span>
+            <span class="composer-menu-chevron">⌄</span>
+          </button>
+          <div class="composer-menu-panel" id="moodMenu" hidden>
+            <button type="button" class="composer-menu-choice selected" data-select-id="postMood" data-value="">No mood</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="happy">Happy</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="grateful">Grateful</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="motivated">Motivated</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="thoughtful">Thoughtful</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="inspired">Inspired</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="low">Low</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postMood" data-value="focused">Focused</button>
+          </div>
+          <select id="postMood" class="composer-select-hidden" aria-hidden="true" tabindex="-1">
+            <option value="">No mood</option><option value="happy">Happy</option><option value="grateful">Grateful</option><option value="motivated">Motivated</option><option value="thoughtful">Thoughtful</option><option value="inspired">Inspired</option><option value="low">Low</option><option value="focused">Focused</option>
+          </select>
+        </div>
       </div>
       <div class="composer-actions">
         <span class="composer-hint">Share text, ideas and useful knowledge.</span>
@@ -1311,6 +1353,32 @@ document.getElementById('currentLocationBtn').addEventListener('click',()=>{
   },{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 });
 document.getElementById('createPostBtn').addEventListener('click',publishPost);
+
+document.querySelectorAll('.composer-menu-trigger').forEach(trigger=>{
+  trigger.addEventListener('click',()=>{
+    const targetId=trigger.dataset.menuTarget;
+    const target=document.getElementById(targetId);
+    const shouldOpen=target.hidden;
+    document.querySelectorAll('.composer-menu-panel').forEach(panel=>panel.hidden=true);
+    document.querySelectorAll('.composer-menu-trigger').forEach(button=>button.setAttribute('aria-expanded','false'));
+    target.hidden=!shouldOpen;
+    trigger.setAttribute('aria-expanded',String(shouldOpen));
+  });
+});
+document.querySelectorAll('.composer-menu-choice').forEach(choice=>{
+  choice.addEventListener('click',()=>{
+    const select=document.getElementById(choice.dataset.selectId);
+    select.value=choice.dataset.value;
+    const labelId=select.id+'Label';
+    const label=document.getElementById(labelId);
+    label.textContent=choice.textContent.trim();
+    document.querySelectorAll('.composer-menu-choice[data-select-id="'+select.id+'"]').forEach(option=>option.classList.toggle('selected',option===choice));
+    const panel=choice.closest('.composer-menu-panel');
+    panel.hidden=true;
+    document.querySelector('[data-menu-target="'+panel.id+'"]').setAttribute('aria-expanded','false');
+  });
+});
+
 document.getElementById('saveDraftBtn').addEventListener('click',savePostDraft);
 document.getElementById('postContent').addEventListener('keydown',event=>{
   if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){
