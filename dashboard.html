@@ -633,6 +633,17 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<!-- Independent failsafe: works even if the Supabase module cannot load. -->
+<script>
+  window.setTimeout(function(){
+    var splash = document.getElementById('brandLoading');
+    if(splash){
+      splash.classList.add('hide');
+      window.setTimeout(function(){ splash.remove(); }, 500);
+    }
+  }, 4500);
+</script>
+
 <header class="topbar">
   <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰</button>
   <div class="brand">AREWAVERSE</div>
