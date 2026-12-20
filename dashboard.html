@@ -1027,15 +1027,16 @@ async function loadFeed(){
   }
 
   const postIds = posts.map(post => post.id);
-  const [{data:reactions,error:reactionError},{data:comments,error:commentError}] = await Promise.all([
+  const [{data:reactionRows,error:reactionError},{data:commentRows,error:commentError}] = await Promise.all([
     supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
     supabase.from('post_comments').select('id,post_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
   ]);
+  // Feed posts must remain visible even if the optional interaction tables are unavailable.
   if(reactionError || commentError){
-    console.error('Feed interactions could not load:',reactionError || commentError);
-    feed.innerHTML = '<p class="feed-notice">Posts loaded, but comments and reactions are not ready yet. Apply the Home Feed interaction migration in Supabase, then refresh.</p>';
-    return;
+    console.warn('Some feed interactions could not load:',reactionError || commentError);
   }
+  const reactions = reactionRows || [];
+  const comments = commentRows || [];
   feed.innerHTML = posts.map(post => {
     const profile = post.profiles || {};
     const author = profile.display_name || profile.username || 'AREWAVERSE member';
