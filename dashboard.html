@@ -1117,8 +1117,14 @@ async function loadFeed(){
   }
 
   const {data:posts,error} = await query
-    .order('created_at',{ascending:false})
-    .limit(30);
+  .order('created_at',{ascending:false})
+  .limit(30);
+
+window.alert(
+  'FEED DIAGNOSTIC\n' +
+  'Posts found: ' + (posts?.length ?? 'NULL') + '\n' +
+  'Error: ' + (error?.message || 'none')
+);
 
   if(requestId !== feedLoadSequence) return;
   if(error){
