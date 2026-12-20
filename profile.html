@@ -376,6 +376,8 @@ async function loadProfile() {
 
   status.textContent = 'Profile loaded successfully.';
 
+  const escapeProfileText = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
   const postsBox = document.getElementById('profilePosts');
   postsBox.innerHTML = '<p class="empty">Loading your contributions...</p>';
   const {data:allMyPosts,error:postsError} = await supabase
@@ -400,7 +402,6 @@ async function loadProfile() {
     return;
   }
 
-  const escapeProfileText = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const formatProfileTime = value => {
     const date = new Date(value);
     const seconds = Math.max(0,Math.floor((Date.now()-date.getTime())/1000));
