@@ -1222,7 +1222,7 @@ const motionStatus = document.getElementById('motionStatus');
 let motionEventCount = 0;
 function setMotionStatus(message){ if(motionStatus) motionStatus.textContent = 'Motion: ' + message; }
 const motionMenus = {
-  east: {title:'EAST · QUICK PANEL', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
+  east: {title:'', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
   north: {title:'NORTH · EXPLORE', links:[['People','people.html'],['Knowledge','#knowledge'],['Culture','#community'],['Business','#business'],['Opportunities','#opportunities']]},
   south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Videos','#feedCategories'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
@@ -1238,10 +1238,10 @@ function openMotionPanel(direction='east'){
     north: {kicker:'DISCOVER THE WORLD', intro:'Explore people, knowledge, culture, business and opportunities.'},
     south: {kicker:'YOUR HOME SPACE', intro:'Return to the community feed and continue conversations.'}
   }[direction];
-  motionLinks.innerHTML = '<div class="motion-panel-kicker">'+panelCopy.kicker+'</div><div class="section-heading">'+menu.title+'</div><p class="motion-panel-intro">'+panelCopy.intro+'</p>' + menu.links.map(([label,href],index) =>
+  motionLinks.innerHTML = '<div class="motion-panel-kicker">'+panelCopy.kicker+'</div>'+(menu.title ? '<div class="section-heading">'+menu.title+'</div>' : '')+'<p class="motion-panel-intro">'+panelCopy.intro+'</p>' + menu.links.map(([label,href]) =>
     href === '#logout'
       ? '<button class="motion-logout" type="button" data-motion-logout>↪ '+label+'</button>'
-      : '<a href="'+href+'"><span>'+String(index+1).padStart(2,'0')+'</span> '+label+' →</a>'
+      : '<a href="'+href+'">'+label+' →</a>'
   ).join('');
   motionDrawer.classList.add('open');
   motionBackdrop.classList.add('open');
