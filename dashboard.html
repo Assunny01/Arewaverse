@@ -361,6 +361,20 @@ button{font-family:inherit;cursor:pointer}
 @media(max-width:650px){.composer-controls{margin:13px 0 0}.composer-menu-trigger{min-height:48px}}
 
 
+
+/* Separate contribution review step */
+.composer-review{margin:0;padding:0;background:transparent;border:0}
+.composer-review[hidden]{display:none!important}
+.composer-review-heading{display:flex;align-items:center;justify-content:space-between;margin:4px 0 18px;color:var(--gold);font-size:11px;letter-spacing:1.2px}
+.composer-review-card{padding:18px;border:1px solid var(--line);border-radius:16px;background:#10233B}
+.composer-review-author{display:flex;align-items:center;gap:11px;color:var(--white)}
+.composer-review-author .profile-photo{width:42px;height:42px}
+.composer-review-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:var(--white);margin:18px 0}
+.composer-review-details{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:12px}
+.composer-review-details span{padding:6px 10px;border:1px solid var(--line);border-radius:20px}
+.composer-review-note{color:var(--muted);font-size:13px;line-height:1.5;margin:18px 0}
+.composer-review .composer-footer{display:flex;justify-content:flex-end;gap:10px;padding:12px 0;background:transparent;border-top:1px solid var(--line)}
+
 /* Unified post settings menu and two-step publishing flow */
 .composer-writing-area{position:relative;flex:1;min-width:0}
 .composer-writing-area .composer-input{display:block;width:100%;padding-right:48px;min-height:112px;border-radius:24px}
@@ -856,11 +870,24 @@ button{font-family:inherit;cursor:pointer}
       <div class="composer-next-row">
         <button class="create-button composer-next-button" id="composerNextBtn" type="button">Next →</button>
       </div>
-      <div class="composer-footer" id="composerFinalActions" hidden>
+      <p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
+    </section>
+    <section class="composer-review" id="composerReview" hidden>
+      <div class="composer-review-heading">
+        <button class="create-option" id="composerBackBtn" type="button">← Back to edit</button>
+        <span>REVIEW CONTRIBUTION</span>
+      </div>
+      <div class="composer-review-card">
+        <div class="composer-review-author"><img class="profile-photo" id="reviewAvatar" alt=""><strong id="reviewAuthor">Your contribution</strong></div>
+        <p id="reviewContent" class="composer-review-content"></p>
+        <div id="reviewDetails" class="composer-review-details"></div>
+      </div>
+      <p class="composer-review-note">Your contribution is ready. Choose whether to save it privately or publish it to AREWAVERSE.</p>
+      <div class="composer-footer">
         <button class="create-option" id="saveDraftBtn" type="button">Save Draft</button>
         <button class="create-button" id="createPostBtn" type="button">Publish Post</button>
       </div>
-      <p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
+      <p class="composer-message" id="reviewMessage" role="status" aria-live="polite"></p>
     </section>
       </section>
     </div>
@@ -1167,7 +1194,7 @@ async function saveComposerPost(status){
   const moodInput=document.getElementById('postMood');
   const publishButton=document.getElementById('createPostBtn');
   const draftButton=document.getElementById('saveDraftBtn');
-  const message=document.getElementById('composerMessage');
+  const message=document.getElementById('composerReview').hidden?document.getElementById('composerMessage'):document.getElementById('reviewMessage');
   const content=contentInput.value.trim();
 
   if(!content){message.textContent='Write something before saving or publishing.';contentInput.focus();return;}
@@ -1392,11 +1419,33 @@ composerSettingsToggle.addEventListener('click',()=>{
   panel.hidden=!opening;
   composerSettingsToggle.setAttribute('aria-expanded',String(opening));
 });
-document.getElementById('composerNextBtn').addEventListener('click',()=>{
-  const actions=document.getElementById('composerFinalActions');
-  actions.hidden=false;
-  document.getElementById('composerNextBtn').hidden=true;
-  actions.scrollIntoView({behavior:'smooth',block:'nearest'});
+function showComposerReview(){
+  const content=document.getElementById('postContent').value.trim();
+  if(!content){document.getElementById('composerMessage').textContent='Please write something before continuing.';document.getElementById('postContent').focus();return;}
+  const type=document.getElementById('postType');
+  const audience=document.getElementById('postVisibility');
+  const mood=document.getElementById('postMood');
+  const location=document.getElementById('postLocation').value.trim();
+  const avatar=document.getElementById('composerAvatar');
+  const reviewAvatar=document.getElementById('reviewAvatar');
+  reviewAvatar.src=avatar.src;
+  document.getElementById('reviewAuthor').textContent=document.getElementById('profileName')?.textContent?.trim()||'Your contribution';
+  document.getElementById('reviewContent').textContent=content;
+  const details=[type.options[type.selectedIndex].text,audience.options[audience.selectedIndex].text];
+  if(mood.value)details.push(mood.options[mood.selectedIndex].text);
+  if(location)details.push('⌖ '+location);
+  document.getElementById('reviewDetails').replaceChildren(...details.map(value=>{const chip=document.createElement('span');chip.textContent=value;return chip;}));
+  document.getElementById('postComposer').hidden=true;
+  document.getElementById('composerReview').hidden=false;
+  document.getElementById('postModalTitle').textContent='Review your contribution';
+  document.getElementById('reviewMessage').textContent='';
+  document.getElementById('composerReview').scrollIntoView({block:'start'});
+}
+document.getElementById('composerNextBtn').addEventListener('click',showComposerReview);
+document.getElementById('composerBackBtn').addEventListener('click',()=>{
+  document.getElementById('composerReview').hidden=true;
+  document.getElementById('postComposer').hidden=false;
+  document.getElementById('postModalTitle').textContent='Create a post';
 });
 
 document.querySelectorAll('.composer-menu-trigger').forEach(trigger=>{
