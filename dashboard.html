@@ -968,6 +968,7 @@ async function loadDashboard(){
   document.getElementById('drawerName').textContent = name;
   document.getElementById('drawerUsername').textContent = '@' + username;
 
+  await loadSavedDraft();
   await loadFeed();
   window.clearTimeout(splashFailsafe);
   hideSplash();
@@ -1105,67 +1106,91 @@ async function loadFeed(){
   }).join('');
 }
 
-async function publishPost(){
-  const contentInput = document.getElementById('postContent');
-  const typeInput = document.getElementById('postType');
-  const visibilityInput = document.getElementById('postVisibility');
-  const locationInput = document.getElementById('postLocation');
-  const button = document.getElementById('createPostBtn');
-  const message = document.getElementById('composerMessage');
-  const content = contentInput.value.trim();
+async function saveComposerPost(status){
+  const contentInput=document.getElementById('postContent');
+  const typeInput=document.getElementById('postType');
+  const visibilityInput=document.getElementById('postVisibility');
+  const locationInput=document.getElementById('postLocation');
+  const moodInput=document.getElementById('postMood');
+  const publishButton=document.getElementById('createPostBtn');
+  const draftButton=document.getElementById('saveDraftBtn');
+  const message=document.getElementById('composerMessage');
+  const content=contentInput.value.trim();
 
-  if(!content){
-    message.textContent = 'Write something before publishing.';
-    contentInput.focus();
-    return;
-  }
+  if(!content){message.textContent='Write something before saving or publishing.';contentInput.focus();return;}
+  if(content.length>5000){message.textContent='Your post is too long. Please keep it under 5,000 characters.';return;}
 
-  if(content.length > 5000){
-    message.textContent = 'Your post is too long. Please keep it under 5,000 characters.';
-    return;
-  }
+  const activeButton=status==='draft'?draftButton:publishButton;
+  activeButton.disabled=true;
+  activeButton.textContent=status==='draft'?'Saving...':'Publishing...';
+  message.textContent='';
 
-  button.disabled = true;
-  button.textContent = 'Publishing...';
-  message.textContent = '';
+  try{
+    const {data:{user},error:userError}=await supabase.auth.getUser();
+    if(userError)throw userError;
+    if(!user){message.textContent='Your session has expired. Please sign in again.';return;}
 
-  try {
-    const {data:{user},error:userError} = await supabase.auth.getUser();
-    if(userError) throw userError;
-    if(!user){
-      message.textContent = 'Your session has expired. Please sign in again.';
-      return;
-    }
-
-    const {error} = await supabase.from('posts').insert({
+    const payload={
       author_id:user.id,
       post_type:typeInput.value,
       content,
       visibility:visibilityInput.value,
-      location:locationInput.value.trim() || null,
-      status:'published'
-    });
+      location:locationInput.value.trim()||null,
+      mood:moodInput.value||null,
+      status
+    };
+    let result;
+    if(activeDraftId){
+      result=await supabase.from('posts').update(payload)
+        .eq('id',activeDraftId).eq('author_id',user.id).select('id').single();
+    }else{
+      result=await supabase.from('posts').insert(payload).select('id').single();
+    }
+    if(result.error)throw result.error;
 
-    if(error) throw error;
+    if(status==='draft'){
+      activeDraftId=result.data.id;
+      message.textContent='Draft saved privately. It will not appear in the Feed or Profile.';
+      return;
+    }
 
-    contentInput.value = '';
-    typeInput.value = 'standard';
-    visibilityInput.value = 'public';
-    locationInput.value = '';
-    document.getElementById('locationControls').hidden = true;
-    document.getElementById('locationToggleBtn').setAttribute('aria-expanded','false');
-    document.getElementById('composerOptions').hidden = true;
-    document.getElementById('composerOptionsBtn').setAttribute('aria-expanded','false');
-    message.textContent = 'Your contribution has been published.';
+    activeDraftId=null;
+    contentInput.value='';
+    typeInput.value='standard';
+    visibilityInput.value='public';
+    locationInput.value='';
+    moodInput.value='';
+    document.getElementById('locationMessage').textContent='';
+    message.textContent='Your contribution has been published.';
     closePostComposer();
     await loadFeed();
-  } catch(error) {
-    console.error('Post publishing failed:',error);
-    message.textContent = 'Post was not published: ' + (error?.message || 'Please check your connection and try again.');
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Publish';
+  }catch(error){
+    console.error(status==='draft'?'Draft saving failed:':'Post publishing failed:',error);
+    message.textContent=(status==='draft'?'Draft was not saved: ':'Post was not published: ')+(error?.message||'Please check your connection and try again.');
+  }finally{
+    activeButton.disabled=false;
+    activeButton.textContent=status==='draft'?'Save Draft':'Publish Post';
   }
+}
+function publishPost(){return saveComposerPost('published');}
+function savePostDraft(){return saveComposerPost('draft');}
+
+async function loadSavedDraft(){
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user)return;
+  const {data,error}=await supabase.from('posts')
+    .select('id,post_type,content,visibility,location,mood')
+    .eq('author_id',user.id).eq('status','draft')
+    .order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(error){console.warn('Saved draft could not be loaded:',error);return;}
+  if(!data)return;
+  activeDraftId=data.id;
+  document.getElementById('postContent').value=data.content||'';
+  document.getElementById('postType').value=data.post_type||'standard';
+  document.getElementById('postVisibility').value=data.visibility||'public';
+  document.getElementById('postLocation').value=data.location||'';
+  document.getElementById('postMood').value=data.mood||'';
+  document.getElementById('composerMessage').textContent='Your saved draft is ready to continue.';
 }
 
 document.getElementById('feedCategories').addEventListener('click',event=>{
@@ -1244,12 +1269,6 @@ document.getElementById('closePostComposer').addEventListener('click',closePostC
 document.getElementById('postModalBackdrop').addEventListener('click',event=>{
   if(event.target.id === 'postModalBackdrop') closePostComposer();
 });
-document.getElementById('composerOptionsBtn').addEventListener('click',()=>{
-  const panel = document.getElementById('composerOptions');
-  const opening = panel.hidden;
-  panel.hidden = !opening;
-  document.getElementById('composerOptionsBtn').setAttribute('aria-expanded',String(opening));
-});
 document.getElementById('locationToggleBtn').addEventListener('click',()=>{
   const panel = document.getElementById('locationControls');
   const opening = panel.hidden;
@@ -1292,6 +1311,7 @@ document.getElementById('currentLocationBtn').addEventListener('click',()=>{
   },{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 });
 document.getElementById('createPostBtn').addEventListener('click',publishPost);
+document.getElementById('saveDraftBtn').addEventListener('click',savePostDraft);
 document.getElementById('postContent').addEventListener('keydown',event=>{
   if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){
     publishPost();
