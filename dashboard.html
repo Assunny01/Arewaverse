@@ -859,6 +859,19 @@ function showAvatar(element, name, photoUrl){
 }
 
 async function loadDashboard(){
+  const splash = document.getElementById('brandLoading');
+  let splashHidden = false;
+  const hideSplash = () => {
+    if(splashHidden) return;
+    splashHidden = true;
+    if(splash){
+      splash.classList.add('hide');
+      window.setTimeout(()=>splash.remove(),500);
+    }
+  };
+  // Never let a slow feed request trap the visitor on the loading screen.
+  const splashFailsafe = window.setTimeout(hideSplash, 2500);
+
   const {data:{user}, error} = await supabase.auth.getUser();
   currentUserId = user?.id || null;
 
@@ -895,9 +908,8 @@ async function loadDashboard(){
   document.getElementById('drawerUsername').textContent = '@' + username;
 
   await loadFeed();
-  const splash = document.getElementById('brandLoading');
-  if(splash) splash.classList.add('hide');
-  window.setTimeout(()=>splash?.remove(),500);
+  window.clearTimeout(splashFailsafe);
+  hideSplash();
 }
 
 function escapeText(value){
