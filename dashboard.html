@@ -1095,6 +1095,7 @@ function setFeedCategory(category){
 let feedLoadSequence = 0;
 
 async function loadFeed(){
+ window.alert('LOAD FEED FUNCTION STARTED');
   const requestId = ++feedLoadSequence;
   const requestedCategory = activeFeedCategory;
   const feed = document.getElementById('feedPosts');
