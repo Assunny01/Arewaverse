@@ -332,14 +332,17 @@ const supabase = window.supabase.createClient(
 async function loadProfile() {
   const status = document.getElementById('status');
 
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
+  try {
+    status.textContent = 'Checking your AREWAVERSE session...';
+    const { data: { user }, error: authError } =
+      await supabase.auth.getUser();
 
   if (authError || !user) {
     window.location.href = 'login.html';
     return;
   }
 
+  status.textContent = 'Loading your profile information...';
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('id, username, display_name, bio, avatar_url')
@@ -440,6 +443,14 @@ async function loadProfile() {
       <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
     </article>
   `).join('');
+  } catch (loadError) {
+    console.error('Profile page failed:', loadError);
+    status.textContent = 'Profile error: ' + String(loadError?.message || loadError);
+    const postsBox = document.getElementById('profilePosts');
+    if (postsBox) {
+      postsBox.innerHTML = '<p class="empty">Profile could not finish loading. Please refresh and try again.</p>';
+    }
+  }
 }
 
 document.getElementById('shareBtn').addEventListener(
