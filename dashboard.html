@@ -754,13 +754,6 @@ button{font-family:inherit;cursor:pointer}
       <button class="feed-category" type="button" data-category="photo" aria-pressed="false">Photos</button>
     </nav>
 
-    <section class="composer-launcher" id="create">
-      <button class="composer-launch-button" id="openPostComposer" type="button">
-        <span>Write a post...</span>
-        <strong>＋</strong>
-      </button>
-    </section>
-
     <div class="post-modal-backdrop" id="postModalBackdrop" hidden>
       <section class="post-modal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle">
         <div class="post-modal-header">
@@ -917,7 +910,7 @@ button{font-family:inherit;cursor:pointer}
   <a class="active" href="dashboard.html"><span>⌂</span>Home</a>
   <a href="people.html"><span>♙</span>People</a>
   <a href="#explore"><span>⌕</span>Explore</a>
-  <a href="#create"><span>＋</span>Create</a>
+  <a href="#create" id="createSpaceNav"><span>＋</span>Create</a>
   <a href="profile.html"><span>◎</span>Profile</a>
 </nav>
 
@@ -1326,7 +1319,7 @@ function closePostComposer(){
   document.getElementById('postModalBackdrop').hidden = true;
   document.body.style.overflow = '';
 }
-document.getElementById('openPostComposer').addEventListener('click',openPostComposer);
+document.getElementById('createSpaceNav').addEventListener('click',event=>{event.preventDefault();openPostComposer();});
 document.getElementById('closePostComposer').addEventListener('click',closePostComposer);
 document.getElementById('postModalBackdrop').addEventListener('click',event=>{
   if(event.target.id === 'postModalBackdrop') closePostComposer();
