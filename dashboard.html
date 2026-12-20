@@ -19,6 +19,27 @@
   --line:#263B55;
 }
 *{box-sizing:border-box}
+.brand-loading{
+  position:fixed;inset:0;z-index:2000;display:grid;place-items:center;
+  background:radial-gradient(ellipse at center,#142D49 0%,#0B1B30 48%,#071426 100%);
+  opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease;
+}
+.brand-loading.hide{opacity:0;visibility:hidden;pointer-events:none}
+.brand-loading-inner{width:min(340px,84vw);text-align:center}
+.brand-loading-mark{
+  width:76px;height:76px;margin:0 auto 18px;border:2px solid var(--gold);
+  border-radius:50%;display:grid;place-items:center;color:var(--gold);
+  font-size:45px;font-weight:800;box-shadow:0 0 35px rgba(216,180,107,.17);
+  animation:brandPulse 1.8s ease-in-out infinite;
+}
+.brand-loading-name{font-size:clamp(27px,8vw,38px);font-weight:900;letter-spacing:3px;color:var(--gold)}
+.brand-loading-name span{color:var(--white)}
+.brand-loading-tagline{margin-top:13px;color:var(--white);font-size:13px;letter-spacing:.35px;line-height:1.6}
+.brand-loading-track{height:3px;width:145px;margin:27px auto 0;background:#263B55;border-radius:5px;overflow:hidden}
+.brand-loading-track span{display:block;height:100%;width:42%;background:var(--gold);border-radius:5px;animation:brandLoading 1.25s ease-in-out infinite}
+@keyframes brandLoading{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}
+@keyframes brandPulse{0%,100%{transform:scale(1);box-shadow:0 0 20px rgba(216,180,107,.12)}50%{transform:scale(1.045);box-shadow:0 0 38px rgba(216,180,107,.3)}}
+@media(prefers-reduced-motion:reduce){.brand-loading-mark,.brand-loading-track span{animation:none}}
 body{
   margin:0;
   background:var(--navy);
@@ -577,6 +598,15 @@ button{font-family:inherit;cursor:pointer}
 
 <body>
 
+<div class="brand-loading" id="brandLoading" role="status" aria-live="polite">
+  <div class="brand-loading-inner">
+    <div class="brand-loading-mark">A</div>
+    <div class="brand-loading-name">AREWA<span>VERSE</span></div>
+    <div class="brand-loading-tagline">One world. Many voices. Endless possibilities.</div>
+    <div class="brand-loading-track"><span></span></div>
+  </div>
+</div>
+
 <header class="topbar">
   <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰</button>
   <div class="brand">AREWAVERSE</div>
@@ -638,15 +668,6 @@ button{font-family:inherit;cursor:pointer}
 
   <!-- MAIN FEED -->
   <main>
-
-    <div class="feed-heading">
-      <div>
-        <h1>Home Feed</h1>
-        <div class="feed-subtitle">
-          One world. Many voices. Endless possibilities.
-        </div>
-      </div>
-    </div>
 
     <nav class="feed-categories" id="feedCategories" aria-label="Feed categories">
       <button class="feed-category active" type="button" data-category="all" aria-pressed="true">All</button>
@@ -859,6 +880,9 @@ async function loadDashboard(){
   document.getElementById('drawerUsername').textContent = '@' + username;
 
   await loadFeed();
+  const splash = document.getElementById('brandLoading');
+  if(splash) splash.classList.add('hide');
+  window.setTimeout(()=>splash?.remove(),500);
 }
 
 function escapeText(value){
