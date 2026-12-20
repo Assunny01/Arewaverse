@@ -382,7 +382,7 @@ async function loadProfile() {
   postsBox.innerHTML = '<p class="empty">Loading your contributions...</p>';
   const {data:allMyPosts,error:postsError} = await supabase
     .from('posts')
-    .select('id,author_id,post_type,content,visibility,location,status,deleted_at,created_at')
+    .select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
     .eq('author_id',profile.id)
     .order('created_at',{ascending:false})
     .limit(100);
@@ -420,6 +420,7 @@ async function loadProfile() {
       </div>
       <div class="member-post-content">${escapeProfileText(post.content)}</div>
       ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
+      ${post.mood?'<div class="member-post-location">Feeling '+escapeProfileText(post.mood)+'</div>':''}
       <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
     </article>
   `).join('');
