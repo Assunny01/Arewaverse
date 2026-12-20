@@ -1321,16 +1321,45 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
     return;
   }
   if(action === 'react'){
+    if(button.disabled) return;
     button.disabled = true;
-    const {data:{user}} = await supabase.auth.getUser();
-    if(!user){button.disabled=false;return;}
-    const {data:existing,error:lookupError} = await supabase.from('post_reactions').select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
-    if(lookupError){console.error(lookupError);button.disabled=false;return;}
-    const result = existing
-      ? await supabase.from('post_reactions').delete().eq('id',existing.id)
-      : await supabase.from('post_reactions').insert({post_id:postId,user_id:user.id,reaction_type:'like'});
-    if(result.error){console.error('Reaction failed:',result.error);button.disabled=false;return;}
-    await loadFeed();
+    const originalLabel = button.textContent;
+    try{
+      const {data:{user},error:authError} = await supabase.auth.getUser();
+      if(authError) throw authError;
+      if(!user){
+        button.textContent = 'Please sign in again';
+        return;
+      }
+
+      const {data:existing,error:lookupError} = await supabase
+        .from('post_reactions')
+        .select('id')
+        .eq('post_id',postId)
+        .eq('user_id',user.id)
+        .maybeSingle();
+      if(lookupError) throw lookupError;
+
+      const result = existing
+        ? await supabase.from('post_reactions').delete().eq('id',existing.id)
+        : await supabase.from('post_reactions').insert({
+            post_id:postId,
+            user_id:user.id,
+            reaction_type:'like'
+          });
+      if(result.error) throw result.error;
+
+      // Refresh the feed without keeping the Like button disabled while it reloads.
+      void loadFeed();
+    }catch(error){
+      console.error('Reaction failed:',error);
+      button.textContent = 'Like failed · Retry';
+    }finally{
+      button.disabled = false;
+      if(button.isConnected && button.textContent === originalLabel){
+        button.setAttribute('aria-pressed',button.classList.contains('active') ? 'true' : 'false');
+      }
+    }
   }
 });
 document.getElementById('feedPosts').addEventListener('submit',async event=>{
