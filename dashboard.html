@@ -1015,7 +1015,10 @@ async function loadDashboard(){
 
   const {data:{user}, error} = await supabase.auth.getUser();
   currentUserId = user?.id || null;
-
+console.log('AREWAVERSE USER CHECK:', {
+  authUserId: user?.id,
+  currentUserId: currentUserId
+});
   if(error || !user){
     window.location.href = 'login.html';
     return;
