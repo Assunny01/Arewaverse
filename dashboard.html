@@ -58,7 +58,7 @@
 @keyframes brandLoading{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
 @keyframes brandColours{0%{background-position:0% 50%}100%{background-position:220% 50%}}
 @keyframes brandOrbit{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.brand-loading-mark:before,.brand-loading-mark:after,.brand-loading-track span{animation:none}}
+@media(prefers-reduced-motion:reduce){.brand-loading-mark:before,.brand-loading-mark:after{animation:none}}
 body{
   margin:0;
   background:var(--navy);
@@ -628,7 +628,6 @@ button{font-family:inherit;cursor:pointer}
     <div class="brand-loading-mark">A</div>
     <div class="brand-loading-name">AREWA<span>VERSE</span></div>
     <div class="brand-loading-tagline">One world. Many voices. Endless possibilities.</div>
-    <div class="brand-loading-track"><span></span></div>
   </div>
 </div>
 
