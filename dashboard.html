@@ -284,6 +284,13 @@ button{font-family:inherit;cursor:pointer}
 .create-button:disabled{opacity:.5;cursor:not-allowed}
 .composer-hint{font-size:11px;color:var(--muted)}
 .composer-message{margin:8px 0 0 60px;font-size:12px;color:var(--muted)}
+.composer-controls[hidden],.location-controls[hidden]{display:none}
+.composer-controls{padding:12px;background:#0B1B30;border:1px solid var(--line);border-radius:10px}
+.composer-location{margin-top:5px}
+.location-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 0 0}
+.composer-location-input{flex:1;min-width:170px;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:18px;padding:10px 13px;font:inherit;font-size:12px}
+.location-note{width:100%;margin:0;color:var(--muted);font-size:11px}
+.post-location{color:var(--muted);font-size:11px;margin-top:8px}
 .post-card{
   background:var(--panel);border:1px solid var(--line);
   border-radius:14px;padding:17px;margin-bottom:14px;
@@ -315,6 +322,7 @@ button{font-family:inherit;cursor:pointer}
   .composer-controls{margin-left:0}
   .composer-message{margin-left:0}
   .composer-hint{width:100%}
+  .composer-location-input{min-width:100%}
 }
  
 
@@ -625,7 +633,7 @@ button{font-family:inherit;cursor:pointer}
         ></textarea>
       </div>
 
-      <div class="composer-controls">
+      <div class="composer-controls" id="composerOptions" hidden>
         <label class="composer-label" for="postType">Post type</label>
         <select id="postType" class="composer-select">
           <option value="standard">General post</option>
@@ -637,11 +645,21 @@ button{font-family:inherit;cursor:pointer}
           <option value="public">Public</option>
           <option value="members">Members</option>
         </select>
+        <button class="create-button" id="createPostBtn" type="button">Publish</button>
       </div>
 
       <div class="composer-actions">
+        <button class="create-option" id="composerOptionsBtn" type="button" aria-expanded="false" aria-controls="composerOptions">⚙ Options</button>
         <span class="composer-hint">Share text, ideas and useful knowledge.</span>
-        <button class="create-button" id="createPostBtn" type="button">Publish</button>
+      </div>
+      <div class="composer-location">
+        <button class="create-option" id="locationToggleBtn" type="button" aria-expanded="false" aria-controls="locationControls">⌖ Add location</button>
+        <div id="locationControls" class="location-controls" hidden>
+          <input id="postLocation" class="composer-location-input" type="text" maxlength="160" placeholder="Where are you? e.g. Kaduna, Nigeria" aria-label="Post location">
+          <button class="create-option" id="currentLocationBtn" type="button">Use current location</button>
+          <button class="create-option" id="clearLocationBtn" type="button">Remove</button>
+          <p class="location-note" id="locationMessage" role="status"></p>
+        </div>
       </div>
       <p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
     </section>
@@ -800,7 +818,17 @@ function escapeText(value){
 function formatPostDate(value){
   const date = new Date(value);
   if(Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+  const elapsed = Math.max(0,Date.now()-date.getTime());
+  const minutes = Math.floor(elapsed/60000);
+  const hours = Math.floor(elapsed/3600000);
+  const days = Math.floor(elapsed/86400000);
+  const weeks = Math.floor(elapsed/604800000);
+  if(minutes < 1) return 'Just now';
+  if(minutes < 60) return minutes + 'm ago';
+  if(hours < 24) return hours + 'h ago';
+  if(days < 7) return days + 'd ago';
+  if(weeks < 4) return weeks + (weeks === 1 ? ' week ago' : ' weeks ago');
+  return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined});
 }
 
 let activeFeedCategory = 'all';
@@ -826,7 +854,7 @@ async function loadFeed(){
 
   let query = supabase
     .from('posts')
-    .select('id, author_id, post_type, content, visibility, created_at, profiles(display_name, username, avatar_url)')
+    .select('id, author_id, post_type, content, visibility, location, created_at, profiles(display_name, username, avatar_url)')
     .eq('status','published')
     .is('deleted_at',null)
     .in('visibility',['public','members']);
@@ -888,6 +916,7 @@ async function loadFeed(){
         <span class="post-type">${escapeText(post.post_type || 'standard')}</span>
       </div>
       <div class="post-content">${escapeText(post.content)}</div>
+      ${post.location ? '<div class="post-location">⌖ '+escapeText(post.location)+'</div>' : ''}
       <div class="post-actions">
         <button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">♥ ${myReaction ? 'Liked' : 'Like'} · ${postReactions.length}</button>
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
@@ -908,6 +937,7 @@ async function publishPost(){
   const contentInput = document.getElementById('postContent');
   const typeInput = document.getElementById('postType');
   const visibilityInput = document.getElementById('postVisibility');
+  const locationInput = document.getElementById('postLocation');
   const button = document.getElementById('createPostBtn');
   const message = document.getElementById('composerMessage');
   const content = contentInput.value.trim();
@@ -940,6 +970,7 @@ async function publishPost(){
       post_type:typeInput.value,
       content,
       visibility:visibilityInput.value,
+      location:locationInput.value.trim() || null,
       status:'published'
     });
 
@@ -948,6 +979,11 @@ async function publishPost(){
     contentInput.value = '';
     typeInput.value = 'standard';
     visibilityInput.value = 'public';
+    locationInput.value = '';
+    document.getElementById('locationControls').hidden = true;
+    document.getElementById('locationToggleBtn').setAttribute('aria-expanded','false');
+    document.getElementById('composerOptions').hidden = true;
+    document.getElementById('composerOptionsBtn').setAttribute('aria-expanded','false');
     message.textContent = 'Your contribution has been published.';
     await loadFeed();
   } catch(error) {
@@ -1020,6 +1056,53 @@ document.getElementById('feedPosts').addEventListener('submit',async event=>{
   if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
 });
 
+document.getElementById('composerOptionsBtn').addEventListener('click',()=>{
+  const panel = document.getElementById('composerOptions');
+  const opening = panel.hidden;
+  panel.hidden = !opening;
+  document.getElementById('composerOptionsBtn').setAttribute('aria-expanded',String(opening));
+});
+document.getElementById('locationToggleBtn').addEventListener('click',()=>{
+  const panel = document.getElementById('locationControls');
+  const opening = panel.hidden;
+  panel.hidden = !opening;
+  document.getElementById('locationToggleBtn').setAttribute('aria-expanded',String(opening));
+  if(opening) document.getElementById('postLocation').focus();
+});
+document.getElementById('clearLocationBtn').addEventListener('click',()=>{
+  document.getElementById('postLocation').value = '';
+  document.getElementById('locationMessage').textContent = 'Location removed.';
+});
+document.getElementById('currentLocationBtn').addEventListener('click',()=>{
+  const status = document.getElementById('locationMessage');
+  const button = document.getElementById('currentLocationBtn');
+  if(!navigator.geolocation){
+    status.textContent = 'Location is not supported by this browser. Enter it manually.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Requesting your permission...';
+  navigator.geolocation.getCurrentPosition(async position=>{
+    try{
+      status.textContent = 'Finding your place...';
+      const {latitude,longitude} = position.coords;
+      const response = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(latitude)+'&lon='+encodeURIComponent(longitude));
+      if(!response.ok) throw new Error('Location lookup failed');
+      const result = await response.json();
+      const address = result.address || {};
+      const place = [address.suburb || address.neighbourhood || address.city_district || address.town || address.city || address.village, address.state, address.country].filter(Boolean).filter((value,index,array)=>array.indexOf(value)===index).join(', ');
+      if(!place) throw new Error('No readable place name found');
+      document.getElementById('postLocation').value = place;
+      status.textContent = 'Location added. You can edit it before publishing.';
+    }catch(error){
+      console.error('Reverse geocoding failed:',error);
+      status.textContent = 'Could not find the place name. Please enter it manually.';
+    }finally{button.disabled=false;}
+  },error=>{
+    status.textContent = error.code === 1 ? 'Location permission was denied. You can enter a place manually.' : 'Could not get your location. Please enter it manually.';
+    button.disabled=false;
+  },{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+});
 document.getElementById('createPostBtn').addEventListener('click',publishPost);
 document.getElementById('postContent').addEventListener('keydown',event=>{
   if((event.ctrlKey || event.metaKey) && event.key === 'Enter'){
