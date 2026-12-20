@@ -27,19 +27,38 @@
 .brand-loading.hide{opacity:0;visibility:hidden;pointer-events:none}
 .brand-loading-inner{width:min(340px,84vw);text-align:center}
 .brand-loading-mark{
-  width:76px;height:76px;margin:0 auto 18px;border:2px solid var(--gold);
+  position:relative;width:104px;height:104px;margin:0 auto 22px;
   border-radius:50%;display:grid;place-items:center;color:var(--gold);
-  font-size:45px;font-weight:800;box-shadow:0 0 35px rgba(216,180,107,.17);
-  animation:brandPulse 1.8s ease-in-out infinite;
+  font-size:53px;font-weight:900;isolation:isolate;
+  background:radial-gradient(circle at 35% 30%,#173B63 0%,#0D1E33 62%,#071426 100%);
+  border:1px solid rgba(234,240,248,.22);
+  box-shadow:0 0 34px rgba(216,180,107,.16),inset 0 0 20px rgba(23,59,99,.55);
+}
+.brand-loading-mark:before{
+  content:"";position:absolute;inset:-7px;border-radius:50%;padding:4px;
+  background:conic-gradient(from 0deg,var(--gold),var(--white),var(--blue),#8CA9C8,var(--gold));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:brandOrbit 2.8s linear infinite;
+}
+.brand-loading-mark:after{
+  content:"";position:absolute;inset:-13px;border-radius:50%;
+  border:1px solid rgba(216,180,107,.18);border-left-color:var(--white);
+  border-bottom-color:var(--blue);animation:brandOrbit 4.2s linear infinite reverse;
 }
 .brand-loading-name{font-size:clamp(27px,8vw,38px);font-weight:900;letter-spacing:3px;color:var(--gold)}
 .brand-loading-name span{color:var(--white)}
 .brand-loading-tagline{margin-top:13px;color:var(--white);font-size:13px;letter-spacing:.35px;line-height:1.6}
-.brand-loading-track{height:3px;width:145px;margin:27px auto 0;background:#263B55;border-radius:5px;overflow:hidden}
-.brand-loading-track span{display:block;height:100%;width:42%;background:var(--gold);border-radius:5px;animation:brandLoading 1.25s ease-in-out infinite}
-@keyframes brandLoading{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}
-@keyframes brandPulse{0%,100%{transform:scale(1);box-shadow:0 0 20px rgba(216,180,107,.12)}50%{transform:scale(1.045);box-shadow:0 0 38px rgba(216,180,107,.3)}}
-@media(prefers-reduced-motion:reduce){.brand-loading-mark,.brand-loading-track span{animation:none}}
+.brand-loading-track{height:4px;width:165px;margin:27px auto 0;background:#263B55;border-radius:5px;overflow:hidden}
+.brand-loading-track span{
+  display:block;height:100%;width:48%;border-radius:5px;
+  background:linear-gradient(90deg,var(--gold),var(--white),var(--blue),#8CA9C8,var(--gold));
+  background-size:220% 100%;animation:brandLoading 2.1s ease-in-out infinite,brandColours 3.6s linear infinite;
+}
+@keyframes brandLoading{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+@keyframes brandColours{0%{background-position:0% 50%}100%{background-position:220% 50%}}
+@keyframes brandOrbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.brand-loading-mark:before,.brand-loading-mark:after,.brand-loading-track span{animation:none}}
 body{
   margin:0;
   background:var(--navy);
