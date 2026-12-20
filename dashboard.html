@@ -987,10 +987,14 @@ function setFeedCategory(category){
   loadFeed();
 }
 
+let feedLoadSequence = 0;
+
 async function loadFeed(){
+  const requestId = ++feedLoadSequence;
+  const requestedCategory = activeFeedCategory;
   const feed = document.getElementById('feedPosts');
-  if(activeFeedCategory === 'video' || activeFeedCategory === 'photo'){
-    const label = activeFeedCategory === 'video' ? 'Video' : 'Photo';
+  if(requestedCategory === 'video' || requestedCategory === 'photo'){
+    const label = requestedCategory === 'video' ? 'Video' : 'Photo';
     feed.innerHTML = '<div class="media-coming-soon"><strong>'+label+' sharing is coming soon</strong>We are preparing media publishing and secure uploads for a later development stage. Text posts, articles and projects are available now.</div>';
     return;
   }
@@ -1003,14 +1007,15 @@ async function loadFeed(){
     .is('deleted_at',null)
     .in('visibility',['public','members']);
 
-  if(activeFeedCategory === 'article' || activeFeedCategory === 'project'){
-    query = query.eq('post_type',activeFeedCategory);
+  if(requestedCategory === 'article' || requestedCategory === 'project'){
+    query = query.eq('post_type',requestedCategory);
   }
 
   const {data:posts,error} = await query
     .order('created_at',{ascending:false})
     .limit(30);
 
+  if(requestId !== feedLoadSequence) return;
   if(error){
     console.error('Feed loading failed:',error);
     feed.innerHTML = '<p class="feed-notice">We could not load the feed right now. Please refresh and try again.</p>';
@@ -1035,6 +1040,7 @@ async function loadFeed(){
   if(reactionError || commentError){
     console.warn('Some feed interactions could not load:',reactionError || commentError);
   }
+  if(requestId !== feedLoadSequence) return;
   const reactions = reactionRows || [];
   const comments = commentRows || [];
   feed.innerHTML = posts.map(post => {
