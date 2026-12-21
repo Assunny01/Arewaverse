@@ -132,9 +132,14 @@ a { color:inherit; text-decoration:none; }
   color:var(--muted);
   line-height:1.75;
   font-size:14px;
-  margin:19px 0 22px;
+  margin:8px 0 10px;
   max-width:680px;
 }
+.profile-edit-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px}
+.profile-edit-label{color:var(--muted);font-size:11px;letter-spacing:.5px;text-transform:uppercase}
+.profile-edit-btn{padding:6px 12px;border-radius:16px;border:1px solid rgba(216,180,107,.55);background:transparent;color:var(--gold);font-size:12px;font-weight:bold;cursor:pointer}
+.bio-edit-row{align-items:flex-start}
+.bio-edit-row .profile-edit-btn{margin-top:4px}
 
 .profile-kicker{color:var(--gold);font-size:10px;font-weight:800;letter-spacing:1.7px;margin:0 0 7px}
 .profile-stats{display:flex;gap:0;flex-wrap:wrap;margin:18px 0 12px;padding:14px 0;border-top:1px solid rgba(234,240,248,.1);border-bottom:1px solid rgba(234,240,248,.1)}
@@ -288,17 +293,26 @@ a { color:inherit; text-decoration:none; }
 
         <div class="name-area">
           <div class="profile-kicker">AREWAVERSE MEMBER</div>
-          <div class="name" id="displayName">Loading...</div>
-          <div class="username" id="username">@member</div>
+          <div class="profile-edit-row">
+            <div class="name" id="displayName">Loading...</div>
+            <button class="profile-edit-btn" type="button" data-edit-field="display_name">Edit</button>
+          </div>
+          <div class="profile-edit-row">
+            <div class="username" id="username">@member</div>
+            <button class="profile-edit-btn" type="button" data-edit-field="username">Edit</button>
+          </div>
         </div>
       </div>
 
-      <p class="bio" id="bio">
-        Loading profile information...
-      </p>
+      <div class="profile-edit-row bio-edit-row">
+        <div style="flex:1;min-width:0">
+          <div class="profile-edit-label">Bio</div>
+          <p class="bio" id="bio">Loading profile information...</p>
+        </div>
+        <button class="profile-edit-btn" type="button" data-edit-field="bio">Edit</button>
+      </div>
 
       <div class="profile-actions">
-        <button class="action primary" id="editProfileBtn" type="button">Edit Profile</button>
         <button class="action" id="shareBtn">Share Profile</button>
       </div>
 
@@ -336,19 +350,19 @@ a { color:inherit; text-decoration:none; }
 <div class="edit-modal" id="editProfileModal" hidden>
   <section class="edit-panel" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
     <h2 id="editProfileTitle">Edit Profile</h2>
-    <p class="edit-intro">Keep your AREWAVERSE identity up to date. Name-change limits are enforced by the database.</p>
+    <p class="edit-intro" id="editProfileIntro">Update only the profile detail you selected.</p>
     <form id="editProfileForm">
-      <div class="edit-field">
+      <div class="edit-field" id="displayNameField">
         <label for="editDisplayName">Display Name</label>
         <input id="editDisplayName" name="display_name" type="text" minlength="2" maxlength="50" autocomplete="name" required>
         <span class="field-hint" id="displayNameLimitHint">2–50 characters. Change allowed once every 14 days.</span>
       </div>
-      <div class="edit-field">
+      <div class="edit-field" id="usernameField">
         <label for="editUsername">Username</label>
         <input id="editUsername" name="username" type="text" minlength="3" maxlength="30" autocapitalize="none" autocomplete="username" required>
         <span class="field-hint" id="usernameLimitHint">3–30 characters: lowercase letters, numbers and underscores. Change allowed once every 30 days.</span>
       </div>
-      <div class="edit-field">
+      <div class="edit-field" id="bioField">
         <label for="editBio">Bio</label>
         <textarea id="editBio" name="bio" maxlength="160" placeholder="Tell the community about yourself (optional)"></textarea>
         <span class="field-hint">Up to 160 characters. You can edit your bio at any time.</span>
@@ -378,6 +392,7 @@ const supabase = createClient(
 
 let currentProfile = null;
 let currentUserId = null;
+let activeEditField = null;
 
 const editModal = document.getElementById('editProfileModal');
 const editForm = document.getElementById('editProfileForm');
@@ -393,8 +408,19 @@ function formatNextChange(timestamp, days) {
   });
 }
 
-function openEditProfile() {
-  if (!currentProfile) return;
+function openEditProfile(field) {
+  if (!currentProfile || !['display_name','username','bio'].includes(field)) return;
+  activeEditField = field;
+  const fieldIds = {display_name:'displayNameField',username:'usernameField',bio:'bioField'};
+  Object.entries(fieldIds).forEach(([key,id]) => {
+    document.getElementById(id).hidden = key !== field;
+  });
+  document.getElementById('editProfileTitle').textContent =
+    field === 'display_name' ? 'Edit Display Name' : field === 'username' ? 'Edit Username' : 'Edit Bio';
+  document.getElementById('editProfileIntro').textContent =
+    field === 'display_name' ? 'Update your public display name.' :
+    field === 'username' ? 'Choose a unique username for your AREWAVERSE identity.' :
+    'Update your profile bio. You can change it at any time.';
   const displayInput = document.getElementById('editDisplayName');
   const usernameInput = document.getElementById('editUsername');
   const bioInput = document.getElementById('editBio');
@@ -438,10 +464,11 @@ async function saveProfileChanges(event) {
   const bioInput = document.getElementById('editBio');
   const updates = {};
   const newDisplayName = displayInput.value.trim();
-  const newUsername = usernameInput.value.trim().toLowerCase();
+  const rawUsername = usernameInput.value.trim();
+  const newUsername = rawUsername.toLowerCase();
   const newBio = bioInput.value.trim();
 
-  if (!displayInput.disabled && newDisplayName !== (currentProfile.display_name || '')) {
+  if (activeEditField === 'display_name' && !displayInput.disabled && newDisplayName !== (currentProfile.display_name || '')) {
     if (newDisplayName.length < 2 || newDisplayName.length > 50) {
       editStatus.textContent = 'Display Name must be between 2 and 50 characters.';
       return;
@@ -449,7 +476,7 @@ async function saveProfileChanges(event) {
     updates.display_name = newDisplayName;
   }
 
-  if (!usernameInput.disabled && newUsername !== (currentProfile.username || '')) {
+  if (activeEditField === 'username' && !usernameInput.disabled && rawUsername !== (currentProfile.username || '')) {
     if (!/^[a-z0-9](?:[a-z0-9_]{1,28}[a-z0-9])$/.test(newUsername)) {
       editStatus.textContent = 'Username must be 3–30 characters, use lowercase letters, numbers or underscores, and start/end with a letter or number.';
       return;
@@ -457,11 +484,13 @@ async function saveProfileChanges(event) {
     updates.username = newUsername;
   }
 
-  if (newBio.length > 160) {
-    editStatus.textContent = 'Bio cannot exceed 160 characters.';
-    return;
+  if (activeEditField === 'bio') {
+    if (newBio.length > 160) {
+      editStatus.textContent = 'Bio cannot exceed 160 characters.';
+      return;
+    }
+    if (newBio !== (currentProfile.bio || '')) updates.bio = newBio;
   }
-  if (newBio !== (currentProfile.bio || '')) updates.bio = newBio;
 
   if (Object.keys(updates).length === 0) {
     editStatus.textContent = 'There are no changes to save.';
@@ -508,7 +537,9 @@ async function saveProfileChanges(event) {
   }
 }
 
-document.getElementById('editProfileBtn').addEventListener('click', openEditProfile);
+document.querySelectorAll('[data-edit-field]').forEach(button => {
+  button.addEventListener('click', () => openEditProfile(button.dataset.editField));
+});
 document.getElementById('cancelEditProfile').addEventListener('click', closeEditProfile);
 editModal.addEventListener('click', event => {
   if (event.target === editModal) closeEditProfile();
