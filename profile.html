@@ -136,10 +136,19 @@ a { color:inherit; text-decoration:none; }
   max-width:680px;
 }
 .profile-edit-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px}
-.profile-edit-label{color:var(--muted);font-size:11px;letter-spacing:.5px;text-transform:uppercase}
-.profile-edit-btn{padding:6px 12px;border-radius:16px;border:1px solid rgba(216,180,107,.55);background:transparent;color:var(--gold);font-size:12px;font-weight:bold;cursor:pointer}
-.bio-edit-row{align-items:flex-start}
-.bio-edit-row .profile-edit-btn{margin-top:4px}
+.profile-menu-wrap{position:relative;display:inline-flex;align-items:center}
+.profile-menu-trigger{width:34px;height:34px;border:1px solid rgba(216,180,107,.48);border-radius:50%;background:rgba(7,20,38,.55);color:var(--gold);font-size:22px;line-height:1;cursor:pointer}
+.profile-menu{position:absolute;top:42px;right:0;z-index:8;min-width:190px;padding:6px;background:#10233B;border:1px solid rgba(216,180,107,.4);border-radius:13px;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.profile-menu[hidden]{display:none}
+.profile-menu button{display:block;width:100%;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:var(--white);text-align:left;font-size:13px;cursor:pointer}
+.profile-menu button:hover{background:rgba(216,180,107,.12);color:var(--gold)}
+.about-card{background:linear-gradient(145deg,rgba(16,35,59,.96),rgba(10,27,47,.96));border:1px solid rgba(216,180,107,.2);border-radius:19px;padding:22px 24px;margin-top:18px}
+.about-heading{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.about-heading h2{margin:0;color:var(--gold);font-size:16px}
+.about-kicker{color:var(--muted);font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+.about-bio{margin:0;color:var(--white);font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.about-empty{color:var(--muted)}
+.edit-field[hidden]{display:none!important}
 
 .profile-kicker{color:var(--gold);font-size:10px;font-weight:800;letter-spacing:1.7px;margin:0 0 7px}
 .profile-stats{display:flex;gap:0;flex-wrap:wrap;margin:18px 0 12px;padding:14px 0;border-top:1px solid rgba(234,240,248,.1);border-bottom:1px solid rgba(234,240,248,.1)}
@@ -295,21 +304,25 @@ a { color:inherit; text-decoration:none; }
           <div class="profile-kicker">AREWAVERSE MEMBER</div>
           <div class="profile-edit-row">
             <div class="name" id="displayName">Loading...</div>
-            <button class="profile-edit-btn" type="button" data-edit-field="display_name">Edit</button>
+            <div class="profile-menu-wrap">
+              <button class="profile-menu-trigger" id="profileMenuTrigger" type="button" aria-label="Profile editing options" aria-expanded="false">···</button>
+              <div class="profile-menu" id="profileMenu" hidden>
+                <button type="button" data-edit-field="display_name">Edit Display Name</button>
+                <button type="button" data-edit-field="username">Edit Username</button>
+                <button type="button" data-edit-field="bio">Edit Bio</button>
+              </div>
+            </div>
           </div>
           <div class="profile-edit-row">
             <div class="username" id="username">@member</div>
-            <button class="profile-edit-btn" type="button" data-edit-field="username">Edit</button>
           </div>
         </div>
       </div>
 
       <div class="profile-edit-row bio-edit-row">
         <div style="flex:1;min-width:0">
-          <div class="profile-edit-label">Bio</div>
           <p class="bio" id="bio">Loading profile information...</p>
         </div>
-        <button class="profile-edit-btn" type="button" data-edit-field="bio">Edit</button>
       </div>
 
       <div class="profile-actions">
@@ -329,11 +342,12 @@ a { color:inherit; text-decoration:none; }
     </div>
   </section>
 
-  <section class="section">
-    <h2>About</h2>
-    <p class="empty" id="about">
-      Your profile information will appear here.
-    </p>
+  <section class="about-card" id="aboutSection">
+    <div class="about-heading">
+      <h2>About</h2>
+      <span class="about-kicker">Your story in AREWAVERSE</span>
+    </div>
+    <p class="about-bio about-empty" id="about">Your profile information will appear here.</p>
   </section>
 
   <section class="section">
@@ -393,6 +407,7 @@ const supabase = createClient(
 let currentProfile = null;
 let currentUserId = null;
 let activeEditField = null;
+let editHistoryOpen = false;
 
 const editModal = document.getElementById('editProfileModal');
 const editForm = document.getElementById('editProfileForm');
@@ -434,8 +449,12 @@ function openEditProfile(field) {
   const usernameNext = currentProfile.username_changed_at
     ? new Date(currentProfile.username_changed_at).getTime() + 30 * 86400000 : 0;
 
-  displayInput.disabled = displayNext > now;
-  usernameInput.disabled = usernameNext > now;
+  displayInput.disabled = field !== 'display_name' || displayNext > now;
+  usernameInput.disabled = field !== 'username' || usernameNext > now;
+  bioInput.disabled = field !== 'bio';
+  displayInput.required = field === 'display_name';
+  usernameInput.required = field === 'username';
+  bioInput.required = false;
   document.getElementById('displayNameLimitHint').textContent =
     displayNext > now
       ? 'You can change your display name again after ' + formatNextChange(currentProfile.display_name_changed_at, 14) + '.'
@@ -448,12 +467,27 @@ function openEditProfile(field) {
   editStatus.textContent = '';
   editModal.hidden = false;
   document.body.style.overflow = 'hidden';
+  if (!editHistoryOpen) {
+    window.history.pushState({...window.history.state, arewaverseEditProfile:true}, '', window.location.href);
+    editHistoryOpen = true;
+  }
 }
 
-function closeEditProfile() {
+function closeEditProfile(fromHistory = false) {
+  if (editModal.hidden) return;
   editModal.hidden = true;
   document.body.style.overflow = '';
+  if (editHistoryOpen && !fromHistory) {
+    editHistoryOpen = false;
+    window.history.back();
+  } else {
+    editHistoryOpen = false;
+  }
 }
+
+window.addEventListener('popstate', () => {
+  if (!editModal.hidden) closeEditProfile(true);
+});
 
 async function saveProfileChanges(event) {
   event.preventDefault();
@@ -523,8 +557,10 @@ async function saveProfileChanges(event) {
     currentProfile = data;
     document.getElementById('displayName').textContent = data.display_name || 'AREWAVERSE Member';
     document.getElementById('username').textContent = '@' + (data.username || 'member');
+    document.title = (data.display_name || 'AREWAVERSE Member') + ' | AREWAVERSE';
     document.getElementById('bio').textContent = data.bio || 'No bio added yet.';
     document.getElementById('about').textContent = data.bio || 'This member has not added information yet.';
+    document.getElementById('about').classList.toggle('about-empty', !data.bio);
     document.getElementById('avatarFallback').textContent =
       (data.display_name || 'A').trim().charAt(0).toUpperCase() || 'A';
     document.getElementById('status').textContent = 'Profile updated successfully.';
@@ -537,12 +573,31 @@ async function saveProfileChanges(event) {
   }
 }
 
-document.querySelectorAll('[data-edit-field]').forEach(button => {
-  button.addEventListener('click', () => openEditProfile(button.dataset.editField));
+const profileMenu = document.getElementById('profileMenu');
+const profileMenuTrigger = document.getElementById('profileMenuTrigger');
+profileMenuTrigger.addEventListener('click', () => {
+  profileMenu.hidden = !profileMenu.hidden;
+  profileMenuTrigger.setAttribute('aria-expanded', String(!profileMenu.hidden));
 });
-document.getElementById('cancelEditProfile').addEventListener('click', closeEditProfile);
+document.querySelectorAll('[data-edit-field]').forEach(button => {
+  button.addEventListener('click', () => {
+    profileMenu.hidden = true;
+    profileMenuTrigger.setAttribute('aria-expanded', 'false');
+    openEditProfile(button.dataset.editField);
+  });
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('.profile-menu-wrap')) {
+    profileMenu.hidden = true;
+    profileMenuTrigger.setAttribute('aria-expanded', 'false');
+  }
+});
+document.getElementById('cancelEditProfile').addEventListener('click', () => closeEditProfile());
 editModal.addEventListener('click', event => {
   if (event.target === editModal) closeEditProfile();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !editModal.hidden) closeEditProfile();
 });
 editForm.addEventListener('submit', saveProfileChanges);
 
@@ -591,6 +646,8 @@ async function loadProfile() {
 
   document.getElementById('about').textContent =
     profile.bio || 'This member has not added information yet.';
+  document.getElementById('about').classList.toggle('about-empty', !profile.bio);
+  document.title = name + ' | AREWAVERSE';
 
   const avatar = document.getElementById('avatar');
   const avatarFallback = document.getElementById('avatarFallback');
