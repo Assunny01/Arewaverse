@@ -224,6 +224,22 @@ a { color:inherit; text-decoration:none; }
 .member-post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:14px}
 .member-post-location{color:var(--muted);font-size:11px;margin-top:10px}
 .member-post-audience{color:var(--muted);font-size:11px;margin-top:10px}
+.edit-modal[hidden]{display:none}
+.edit-modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.76);display:grid;place-items:center;padding:16px}
+.edit-panel{width:min(100%,480px);max-height:90vh;overflow-y:auto;background:linear-gradient(145deg,#132b47,#08182b);border:1px solid rgba(216,180,107,.45);border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.edit-panel h2{color:var(--gold);margin:0 0 7px;font-size:20px}
+.edit-intro{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 18px}
+.edit-field{display:block;margin:15px 0}
+.edit-field label{display:block;color:var(--white);font-size:13px;font-weight:bold;margin-bottom:7px}
+.edit-field input,.edit-field textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#071426;color:var(--white);font:inherit;font-size:14px;outline:none}
+.edit-field input:focus,.edit-field textarea:focus{border-color:var(--gold)}
+.edit-field input:disabled{opacity:.55}
+.edit-field textarea{min-height:90px;resize:vertical}
+.field-hint{display:block;color:var(--muted);font-size:11px;line-height:1.5;margin-top:6px}
+.edit-status{min-height:20px;color:var(--muted);font-size:13px;line-height:1.5;margin:12px 0}
+.edit-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.edit-actions button{min-width:95px}
+.action:disabled{opacity:.55;cursor:not-allowed}
 #status {
   color:var(--muted);
   text-align:center;
@@ -282,7 +298,7 @@ a { color:inherit; text-decoration:none; }
       </p>
 
       <div class="profile-actions">
-        <button class="action primary" disabled>Edit Profile</button>
+        <button class="action primary" id="editProfileBtn" type="button">Edit Profile</button>
         <button class="action" id="shareBtn">Share Profile</button>
       </div>
 
@@ -317,6 +333,35 @@ a { color:inherit; text-decoration:none; }
 
 </main>
 
+<div class="edit-modal" id="editProfileModal" hidden>
+  <section class="edit-panel" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+    <h2 id="editProfileTitle">Edit Profile</h2>
+    <p class="edit-intro">Keep your AREWAVERSE identity up to date. Name-change limits are enforced by the database.</p>
+    <form id="editProfileForm">
+      <div class="edit-field">
+        <label for="editDisplayName">Display Name</label>
+        <input id="editDisplayName" name="display_name" type="text" minlength="2" maxlength="50" autocomplete="name" required>
+        <span class="field-hint" id="displayNameLimitHint">2–50 characters. Change allowed once every 14 days.</span>
+      </div>
+      <div class="edit-field">
+        <label for="editUsername">Username</label>
+        <input id="editUsername" name="username" type="text" minlength="3" maxlength="30" autocapitalize="none" autocomplete="username" required>
+        <span class="field-hint" id="usernameLimitHint">3–30 characters: lowercase letters, numbers and underscores. Change allowed once every 30 days.</span>
+      </div>
+      <div class="edit-field">
+        <label for="editBio">Bio</label>
+        <textarea id="editBio" name="bio" maxlength="160" placeholder="Tell the community about yourself (optional)"></textarea>
+        <span class="field-hint">Up to 160 characters. You can edit your bio at any time.</span>
+      </div>
+      <p class="edit-status" id="editProfileStatus" role="status" aria-live="polite"></p>
+      <div class="edit-actions">
+        <button class="action" id="cancelEditProfile" type="button">Cancel</button>
+        <button class="action primary" id="saveProfileBtn" type="submit">Save Changes</button>
+      </div>
+    </form>
+  </section>
+</div>
+
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
@@ -330,6 +375,145 @@ const supabase = createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+
+let currentProfile = null;
+let currentUserId = null;
+
+const editModal = document.getElementById('editProfileModal');
+const editForm = document.getElementById('editProfileForm');
+const editStatus = document.getElementById('editProfileStatus');
+const saveProfileBtn = document.getElementById('saveProfileBtn');
+
+function formatNextChange(timestamp, days) {
+  if (!timestamp) return '';
+  const next = new Date(new Date(timestamp).getTime() + days * 86400000);
+  return next.toLocaleString(undefined, {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: 'numeric', minute: '2-digit'
+  });
+}
+
+function openEditProfile() {
+  if (!currentProfile) return;
+  const displayInput = document.getElementById('editDisplayName');
+  const usernameInput = document.getElementById('editUsername');
+  const bioInput = document.getElementById('editBio');
+  displayInput.value = currentProfile.display_name || '';
+  usernameInput.value = currentProfile.username || '';
+  bioInput.value = currentProfile.bio || '';
+
+  const now = Date.now();
+  const displayNext = currentProfile.display_name_changed_at
+    ? new Date(currentProfile.display_name_changed_at).getTime() + 14 * 86400000 : 0;
+  const usernameNext = currentProfile.username_changed_at
+    ? new Date(currentProfile.username_changed_at).getTime() + 30 * 86400000 : 0;
+
+  displayInput.disabled = displayNext > now;
+  usernameInput.disabled = usernameNext > now;
+  document.getElementById('displayNameLimitHint').textContent =
+    displayNext > now
+      ? 'You can change your display name again after ' + formatNextChange(currentProfile.display_name_changed_at, 14) + '.'
+      : '2–50 characters. You can change this once every 14 days.';
+  document.getElementById('usernameLimitHint').textContent =
+    usernameNext > now
+      ? 'You can change your username again after ' + formatNextChange(currentProfile.username_changed_at, 30) + '.'
+      : '3–30 characters: lowercase letters, numbers and underscores. You can change this once every 30 days.';
+
+  editStatus.textContent = '';
+  editModal.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeEditProfile() {
+  editModal.hidden = true;
+  document.body.style.overflow = '';
+}
+
+async function saveProfileChanges(event) {
+  event.preventDefault();
+  if (!currentProfile || !currentUserId) return;
+
+  const displayInput = document.getElementById('editDisplayName');
+  const usernameInput = document.getElementById('editUsername');
+  const bioInput = document.getElementById('editBio');
+  const updates = {};
+  const newDisplayName = displayInput.value.trim();
+  const newUsername = usernameInput.value.trim().toLowerCase();
+  const newBio = bioInput.value.trim();
+
+  if (!displayInput.disabled && newDisplayName !== (currentProfile.display_name || '')) {
+    if (newDisplayName.length < 2 || newDisplayName.length > 50) {
+      editStatus.textContent = 'Display Name must be between 2 and 50 characters.';
+      return;
+    }
+    updates.display_name = newDisplayName;
+  }
+
+  if (!usernameInput.disabled && newUsername !== (currentProfile.username || '')) {
+    if (!/^[a-z0-9](?:[a-z0-9_]{1,28}[a-z0-9])$/.test(newUsername)) {
+      editStatus.textContent = 'Username must be 3–30 characters, use lowercase letters, numbers or underscores, and start/end with a letter or number.';
+      return;
+    }
+    updates.username = newUsername;
+  }
+
+  if (newBio.length > 160) {
+    editStatus.textContent = 'Bio cannot exceed 160 characters.';
+    return;
+  }
+  if (newBio !== (currentProfile.bio || '')) updates.bio = newBio;
+
+  if (Object.keys(updates).length === 0) {
+    editStatus.textContent = 'There are no changes to save.';
+    return;
+  }
+
+  saveProfileBtn.disabled = true;
+  editStatus.textContent = 'Saving your profile...';
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(updates)
+      .eq('id', currentUserId)
+      .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at')
+      .single();
+
+    if (error) {
+      if (error.code === '23505' && updates.username) {
+        editStatus.textContent = 'This username is already taken. Please choose another one.';
+      } else if (error.message?.includes('Display name can only be changed')) {
+        editStatus.textContent = 'You can change your Display Name once every 14 days.';
+      } else if (error.message?.includes('Username can only be changed')) {
+        editStatus.textContent = 'You can change your Username once every 30 days.';
+      } else {
+        editStatus.textContent = error.message || 'Could not save your profile. Please try again.';
+      }
+      return;
+    }
+
+    currentProfile = data;
+    document.getElementById('displayName').textContent = data.display_name || 'AREWAVERSE Member';
+    document.getElementById('username').textContent = '@' + (data.username || 'member');
+    document.getElementById('bio').textContent = data.bio || 'No bio added yet.';
+    document.getElementById('about').textContent = data.bio || 'This member has not added information yet.';
+    document.getElementById('avatarFallback').textContent =
+      (data.display_name || 'A').trim().charAt(0).toUpperCase() || 'A';
+    document.getElementById('status').textContent = 'Profile updated successfully.';
+    closeEditProfile();
+  } catch (saveError) {
+    editStatus.textContent = 'Could not save your profile. Check your connection and try again.';
+    console.error('Profile update failed:', saveError);
+  } finally {
+    saveProfileBtn.disabled = false;
+  }
+}
+
+document.getElementById('editProfileBtn').addEventListener('click', openEditProfile);
+document.getElementById('cancelEditProfile').addEventListener('click', closeEditProfile);
+editModal.addEventListener('click', event => {
+  if (event.target === editModal) closeEditProfile();
+});
+editForm.addEventListener('submit', saveProfileChanges);
 
 async function loadProfile() {
   const status = document.getElementById('status');
@@ -347,7 +531,7 @@ async function loadProfile() {
   status.textContent = 'Loading your profile information...';
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, bio, avatar_url')
+    .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at')
     .eq('id', user.id)
     .single();
 
@@ -356,6 +540,9 @@ async function loadProfile() {
       'We could not load your profile. Please try again.';
     return;
   }
+
+  currentProfile = profile;
+  currentUserId = user.id;
 
   const name =
     profile.display_name || 'AREWAVERSE Member';
