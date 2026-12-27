@@ -373,8 +373,8 @@ a { color:inherit; text-decoration:none; }
       </div>
       <div class="edit-field" id="usernameField">
         <label for="editUsername">Username</label>
-        <input id="editUsername" name="username" type="text" minlength="3" maxlength="30" autocapitalize="none" autocomplete="username" required>
-        <span class="field-hint" id="usernameLimitHint">3–30 characters: lowercase letters, numbers and underscores. Change allowed once every 30 days.</span>
+        <input id="editUsername" name="username" type="text" minlength="3" maxlength="20" autocapitalize="none" autocomplete="username" required>
+        <span class="field-hint" id="usernameLimitHint">3–20 characters: letters, numbers and underscores. Change allowed once every 30 days.</span>
       </div>
       <div class="edit-field" id="bioField">
         <label for="editBio">Bio</label>
@@ -462,7 +462,7 @@ function openEditProfile(field) {
   document.getElementById('usernameLimitHint').textContent =
     usernameNext > now
       ? 'You can change your username again after ' + formatNextChange(currentProfile.username_changed_at, 30) + '.'
-      : '3–30 characters: lowercase letters, numbers and underscores. You can change this once every 30 days.';
+      : '3–20 characters: letters, numbers and underscores. You can change this once every 30 days.';
 
   editStatus.textContent = '';
   editModal.hidden = false;
@@ -511,8 +511,8 @@ async function saveProfileChanges(event) {
   }
 
   if (activeEditField === 'username' && !usernameInput.disabled && rawUsername !== (currentProfile.username || '')) {
-    if (!/^[a-z0-9](?:[a-z0-9_]{1,28}[a-z0-9])$/.test(newUsername)) {
-      editStatus.textContent = 'Username must be 3–30 characters, use lowercase letters, numbers or underscores, and start/end with a letter or number.';
+    if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) {
+      editStatus.textContent = 'Username must be 3–20 characters and use only lowercase letters, numbers or underscores.';
       return;
     }
     updates.username = newUsername;
