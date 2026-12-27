@@ -1367,7 +1367,7 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
       if(result.error) throw result.error;
 
       // Update this post in place; do not reload the entire feed after a reaction.
-      const currentCount = Number((button.textContent.match(/(\\d+)\\s*$/) || [])[1] || 0);
+      const currentCount = Number((button.textContent.match(/(\d+)\s*$/) || [])[1] || 0);
       const nextCount = Math.max(0, currentCount + (existing ? -1 : 1));
       button.classList.toggle('active', !existing);
       button.setAttribute('aria-pressed', existing ? 'false' : 'true');
