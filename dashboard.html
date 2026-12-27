@@ -5,6 +5,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AREWAVERSE | Home</title>
+<script>
+  if (new URLSearchParams(window.location.search).has('category')) {
+    document.documentElement.classList.add('returning-category');
+  }
+</script>
 
 
 <style>
@@ -19,6 +24,7 @@
   --line:#263B55;
 }
 *{box-sizing:border-box}
+.returning-category .brand-loading{display:none!important}
 .brand-loading{
   position:fixed;inset:0;z-index:2000;display:grid;place-items:center;
   background:radial-gradient(ellipse at center,#142D49 0%,#0B1B30 48%,#071426 100%);
@@ -1076,7 +1082,7 @@ const validFeedCategories = ['all','video','article','project','photo'];
 const initialFeedCategory = new URLSearchParams(window.location.search).get('category');
 let activeFeedCategory = validFeedCategories.includes(initialFeedCategory) ? initialFeedCategory : 'all';
 
-function setFeedCategory(category){
+function setFeedCategory(category, shouldLoad = true){
   if(!validFeedCategories.includes(category)) category = 'all';
   activeFeedCategory = category;
   const url = new URL(window.location.href);
@@ -1088,7 +1094,7 @@ function setFeedCategory(category){
     button.classList.toggle('active',active);
     button.setAttribute('aria-pressed',String(active));
   });
-  loadFeed();
+  if(shouldLoad) loadFeed();
 }
 
 let feedLoadSequence = 0;
@@ -1302,7 +1308,7 @@ async function loadSavedDraft(){
   }
 }
 
-setFeedCategory(activeFeedCategory);
+setFeedCategory(activeFeedCategory, false);
 
 document.getElementById('feedCategories').addEventListener('click',event=>{
   const button = event.target.closest('[data-category]');
