@@ -40,7 +40,7 @@
     .state{padding:28px 18px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;font-size:13px;line-height:1.6}
     .state strong{display:block;color:var(--white);font-size:16px;margin-bottom:7px}
     .footnote{text-align:center;color:var(--muted);font-size:12px;margin:22px 0}
-    .back-to-feed{display:inline-flex;margin:0 0 14px;color:var(--gold);font-size:13px}
+    .back-to-feed{display:inline-flex;margin:0 0 14px;color:var(--gold);font-size:13px}\n    [hidden]{display:none !important}
     body.single-post .intro,body.single-post .tabs,body.single-post .footnote{display:none}
     @media(max-width:480px){.brand{font-size:16px}.action{padding:8px 11px;font-size:12px}.intro{padding:18px}h1{font-size:22px}}
   </style>
@@ -68,7 +68,7 @@
       <button class="tab" type="button" data-category="video" aria-pressed="false">Videos</button>
     </nav>
 
-    <a id="back-to-feed" class="back-to-feed" href="index.html" hidden>← Back to all public posts</a>
+    <a id="back-to-feed" class="back-to-feed" href="index.html">← Back to all public posts</a>
     <section id="feed" aria-live="polite">
       <div class="state">Loading public contributions…</div>
     </section>
@@ -82,7 +82,19 @@
     const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
     const feed = document.getElementById('feed');
-    let activeCategory = 'all';
+    const validCategories = ['all','article','project','photo','video'];
+    const initialCategory = new URLSearchParams(window.location.search).get('category');
+    let activeCategory = validCategories.includes(initialCategory) ? initialCategory : 'all';
+    function syncCategoryUI() {
+      document.querySelectorAll('.tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.category === activeCategory)));
+    }
+    function persistCategory() {
+      const url = new URL(window.location.href);
+      if (activeCategory === 'all') url.searchParams.delete('category');
+      else url.searchParams.set('category', activeCategory);
+      history.replaceState(null, '', url);
+    }
+    syncCategoryUI();
     let requestNumber = 0;
     const backToFeed = document.getElementById('back-to-feed');
 
@@ -205,10 +217,8 @@
       const button = event.target.closest('[data-category]');
       if (!button) return;
       activeCategory = button.dataset.category;
-      document.querySelectorAll('.tab').forEach(tab => {
-        const selected = tab === button;
-        tab.setAttribute('aria-pressed', String(selected));
-      });
+      persistCategory();
+      syncCategoryUI();
       loadPublicFeed();
     });
 
