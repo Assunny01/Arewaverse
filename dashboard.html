@@ -815,9 +815,11 @@ button{font-family:inherit;cursor:pointer}
             <button type="button" class="composer-menu-choice selected" data-select-id="postType" data-value="standard">General</button>
             <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="need_help">Need Help</button>
             <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="can_help">Can Help</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="article">Article</button>
+            <button type="button" class="composer-menu-choice" data-select-id="postType" data-value="project">Project</button>
           </div>
           <select id="postType" class="composer-select-hidden" aria-hidden="true" tabindex="-1">
-            <option value="standard">General</option><option value="need_help">Need Help</option><option value="can_help">Can Help</option>
+            <option value="standard">General</option><option value="need_help">Need Help</option><option value="can_help">Can Help</option><option value="article">Article</option><option value="project">Project</option>
           </select>
         </div>
         <div class="composer-menu-group">
@@ -1070,10 +1072,17 @@ function formatPostDate(value){
   return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined});
 }
 
-let activeFeedCategory = 'all';
+const validFeedCategories = ['all','video','article','project','photo'];
+const initialFeedCategory = new URLSearchParams(window.location.search).get('category');
+let activeFeedCategory = validFeedCategories.includes(initialFeedCategory) ? initialFeedCategory : 'all';
 
 function setFeedCategory(category){
+  if(!validFeedCategories.includes(category)) category = 'all';
   activeFeedCategory = category;
+  const url = new URL(window.location.href);
+  if(category === 'all') url.searchParams.delete('category');
+  else url.searchParams.set('category',category);
+  history.replaceState(null,'',url);
   document.querySelectorAll('.feed-category').forEach(button=>{
     const active = button.dataset.category === category;
     button.classList.toggle('active',active);
@@ -1292,6 +1301,8 @@ async function loadSavedDraft(){
     console.warn('Saved draft could not be loaded:',error);
   }
 }
+
+setFeedCategory(activeFeedCategory);
 
 document.getElementById('feedCategories').addEventListener('click',event=>{
   const button = event.target.closest('[data-category]');
