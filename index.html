@@ -40,6 +40,8 @@
     .state{padding:28px 18px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;font-size:13px;line-height:1.6}
     .state strong{display:block;color:var(--white);font-size:16px;margin-bottom:7px}
     .footnote{text-align:center;color:var(--muted);font-size:12px;margin:22px 0}
+    .back-to-feed{display:inline-flex;margin:0 0 14px;color:var(--gold);font-size:13px}
+    body.single-post .intro,body.single-post .tabs,body.single-post .footnote{display:none}
     @media(max-width:480px){.brand{font-size:16px}.action{padding:8px 11px;font-size:12px}.intro{padding:18px}h1{font-size:22px}}
   </style>
 </head>
@@ -66,6 +68,7 @@
       <button class="tab" type="button" data-category="video" aria-pressed="false">Videos</button>
     </nav>
 
+    <a id="back-to-feed" class="back-to-feed" href="index.html" hidden>← Back to all public posts</a>
     <section id="feed" aria-live="polite">
       <div class="state">Loading public contributions…</div>
     </section>
@@ -81,6 +84,17 @@
     const feed = document.getElementById('feed');
     let activeCategory = 'all';
     let requestNumber = 0;
+    const backToFeed = document.getElementById('back-to-feed');
+
+    function getSharedPostId() {
+      if (!window.location.hash.startsWith('#post-')) return null;
+      try {
+        const id = decodeURIComponent(window.location.hash.slice(6));
+        return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ? id : '';
+      } catch (_) {
+        return '';
+      }
+    }
 
     function escapeHTML(value) {
       return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -103,7 +117,17 @@
 
     async function loadPublicFeed() {
       const thisRequest = ++requestNumber;
-      if (activeCategory === 'photo' || activeCategory === 'video') {
+      const sharedPostId = getSharedPostId();
+      const singlePost = sharedPostId !== null;
+      document.body.classList.toggle('single-post', singlePost);
+      backToFeed.hidden = !singlePost;
+
+      if (singlePost && !sharedPostId) {
+        feed.innerHTML = '<div class="state"><strong>This post link is invalid.</strong>The shared post could not be identified. Return to the public feed and try sharing it again.</div>';
+        return;
+      }
+
+      if (!singlePost && (activeCategory === 'photo' || activeCategory === 'video')) {
         feed.innerHTML = '<div class="state"><strong>' + (activeCategory === 'photo' ? 'Photo' : 'Video') + ' sharing is coming soon</strong>Media publishing will be added in a later stage. Public text posts, articles and projects are available now.</div>';
         return;
       }
@@ -115,11 +139,13 @@
         .eq('visibility','public')
         .is('deleted_at',null);
 
-      if (activeCategory === 'article' || activeCategory === 'project') {
+      if (singlePost) {
+        query = query.eq('id', sharedPostId);
+      } else if (activeCategory === 'article' || activeCategory === 'project') {
         query = query.eq('post_type', activeCategory);
       }
 
-      const {data:posts,error} = await query.order('created_at',{ascending:false}).limit(30);
+      const {data:posts,error} = await query.order('created_at',{ascending:false}).limit(singlePost ? 1 : 30);
       if (thisRequest !== requestNumber) return;
 
       if (error) {
@@ -129,7 +155,9 @@
       }
 
       if (!posts || posts.length === 0) {
-        feed.innerHTML = '<div class="state"><strong>Welcome to your world.</strong>No public contributions have been published here yet. Be among the first to share something useful.</div>';
+        feed.innerHTML = singlePost
+          ? '<div class="state"><strong>This post is unavailable.</strong>It may have been removed, made private, or is no longer publicly visible.</div>'
+          : '<div class="state"><strong>Welcome to your world.</strong>No public contributions have been published here yet. Be among the first to share something useful.</div>';
         return;
       }
 
@@ -167,9 +195,9 @@
         '</article>';
       }).join('');
 
-      if (window.location.hash.startsWith('#post-')) {
-        const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-        if (target) target.scrollIntoView({behavior:'smooth',block:'start'});
+      if (singlePost) {
+        const target = document.getElementById('post-' + sharedPostId);
+        if (target) window.scrollTo({top:0,behavior:'instant'});
       }
     }
 
@@ -202,6 +230,7 @@
       }
     });
 
+    window.addEventListener('hashchange', loadPublicFeed);
     loadPublicFeed();
   </script>
 </body>
