@@ -466,6 +466,9 @@ button{font-family:inherit;cursor:pointer}
   border:1px solid rgba(234,240,248,.08);
 }
 .feed-notice{color:var(--muted);font-size:13px;padding:18px;text-align:center}
+.post-owner-action{color:var(--gold)}
+.post-delete-action{color:#F0A0A0;border-color:rgba(240,160,160,.25)}
+.post-delete-action:hover{color:#FFC0C0;border-color:rgba(240,160,160,.7)}
 .post-actions{
   display:flex;gap:8px;align-items:center;border-top:1px solid rgba(234,240,248,.1);
   margin-top:15px;padding-top:12px;flex-wrap:wrap;
@@ -1184,6 +1187,7 @@ async function loadFeed(){
         <button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">♥ ${myReaction ? 'Liked' : 'Like'} · ${postReactions.length}</button>
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
         <button class="post-action" type="button" data-action="share">Share</button>
+        ${post.author_id === currentUserId ? '<button class="post-action post-owner-action" type="button" data-action="edit-post">Edit text</button><button class="post-action post-owner-action post-delete-action" type="button" data-action="delete-post">Delete</button>' : ''}
       </div>
       <section class="post-comments" hidden>
         <div class="comment-list">${commentMarkup || '<p class="comment-note">No comments yet. Start the conversation.</p>'}</div>
@@ -1323,6 +1327,54 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
   if(!card) return;
   const postId = card.dataset.postId;
   const action = button.dataset.action;
+  if(action === 'edit-post'){
+    const contentElement = card.querySelector('.post-content');
+    const currentContent = contentElement?.textContent || '';
+    const nextContent = window.prompt('Edit your post text (up to 5,000 characters):',currentContent);
+    if(nextContent === null) return;
+    const content = nextContent.trim();
+    if(!content){window.alert('Post text cannot be empty.');return;}
+    if(content.length > 5000){window.alert('Post text must be 5,000 characters or fewer.');return;}
+    button.disabled = true;
+    try{
+      const {data:{user},error:authError} = await supabase.auth.getUser();
+      if(authError) throw authError;
+      if(!user || user.id !== currentUserId) throw new Error('Please sign in again to edit this post.');
+      const {data,error} = await supabase.from('posts').update({content})
+        .eq('id',postId).eq('author_id',user.id).eq('status','published')
+        .is('deleted_at',null).select('id').maybeSingle();
+      if(error) throw error;
+      if(!data) throw new Error('Post could not be updated. Refresh and try again.');
+      contentElement.textContent = content;
+    }catch(error){
+      console.error('Post edit failed:',error);
+      window.alert(error.message || 'Could not edit this post. Please try again.');
+    }finally{button.disabled=false;}
+    return;
+  }
+  if(action === 'delete-post'){
+    if(!window.confirm('Move this post to deleted items? It will disappear from the Feed.')) return;
+    button.disabled = true;
+    try{
+      const {data:{user},error:authError} = await supabase.auth.getUser();
+      if(authError) throw authError;
+      if(!user || user.id !== currentUserId) throw new Error('Please sign in again to delete this post.');
+      const {data,error} = await supabase.from('posts').update({deleted_at:new Date().toISOString()})
+        .eq('id',postId).eq('author_id',user.id).eq('status','published')
+        .is('deleted_at',null).select('id').maybeSingle();
+      if(error) throw error;
+      if(!data) throw new Error('Post could not be deleted. Refresh and try again.');
+      card.remove();
+      if(!document.querySelector('#feedPosts [data-post-id]')){
+        document.getElementById('feedPosts').innerHTML = '<div class="empty-feed"><div class="empty-icon">✧</div><h3>Your Feed is clear.</h3><p>There are no contributions to show right now.</p></div>';
+      }
+    }catch(error){
+      console.error('Post soft delete failed:',error);
+      window.alert(error.message || 'Could not delete this post. Please try again.');
+      button.disabled=false;
+    }
+    return;
+  }
   if(action === 'toggle-comments'){
     const section = card.querySelector('.post-comments');
     section.hidden = !section.hidden;
