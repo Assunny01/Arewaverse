@@ -379,30 +379,17 @@ function renderMembers(list) {
 
 async function loadMembers() {
   try {
-    const {
-      data: { session },
-      error: sessionError
-    } = await db.auth.getSession();
-
-    if (sessionError) throw sessionError;
-
-    if (!session) {
-      window.location.href = "login.html";
-      return;
-    }
-
+    // Public discovery uses the restricted public_profiles view.
+    // Browsing public profiles does not require an account.
     const { data, error } = await db
-      .from("profiles")
+      .from("public_profiles")
       .select("id, username, display_name, bio, avatar_url, created_at")
-      .eq("visibility", "public")
       .order("created_at", { ascending: false })
       .limit(100);
 
     if (error) throw error;
 
-    allMembers = (data || []).filter(
-      member => member.id !== session.user.id
-    );
+    allMembers = data || [];
 
     if (allMembers.length === 0) {
       showMessage(
