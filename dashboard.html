@@ -1033,6 +1033,7 @@ async function loadDashboard(){
     .select('username, display_name, avatar_url')
     .eq('id', user.id)
     .single();
+  alert('PROFILE QUERY FINISHED');
   const name =
     profile?.display_name ||
     user.email ||
