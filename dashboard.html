@@ -848,6 +848,19 @@ button{font-family:inherit;cursor:pointer}
       </div>
       <div class="story-list" id="storyList" aria-live="polite"><p class="story-empty">Loading stories…</p></div>
     </section>
+    <div class="story-modal-backdrop" id="storyCreateBackdrop" hidden>
+      <section class="story-modal" role="dialog" aria-modal="true" aria-labelledby="storyCreateTitle">
+        <div class="story-modal-head"><h3 id="storyCreateTitle">Create a Story</h3><button class="post-modal-close" id="closeStoryCreate" type="button" aria-label="Close">×</button></div>
+        <form class="story-compose" id="storyCreateForm">
+          <label for="storyCreateContent">Your Story</label>
+          <textarea id="storyCreateContent" maxlength="5000" required placeholder="Share a moment, thought or update…"></textarea>
+          <label for="storyCreateVisibility">Who can see it?</label>
+          <select id="storyCreateVisibility"><option value="public">Public — everyone</option><option value="members">Members — signed-in members</option></select>
+          <div class="story-modal-actions"><button class="story-small-button" id="cancelStoryCreate" type="button">Cancel</button><button class="story-create-button" id="publishStoryButton" type="submit">Publish Story</button></div>
+          <p class="story-modal-note">Your Story expires automatically after 24 hours. You can archive it earlier.</p>
+        </form>
+      </section>
+    </div>
     <div class="story-modal-backdrop" id="storyModalBackdrop" hidden>
       <section class="story-modal" role="dialog" aria-modal="true" aria-labelledby="storyModalTitle">
         <div class="story-modal-head"><h3 id="storyModalTitle">Story</h3><button class="post-modal-close" id="closeStoryModal" type="button" aria-label="Close">×</button></div>
@@ -2281,23 +2294,34 @@ async function openStory(storyId){
     if(error)console.warn('Story view could not be recorded:',error);
   }
   const react=document.getElementById('storyLikeButton');
-  if(react)react.addEventListener('click',async()=>{
-    react.disabled=true;
-    const {error}=await supabase.from('story_reactions').insert({story_id:story.id,user_id:currentUserId,reaction_type:'like'});
-    if(error&&error.code==='23505'){
-      const removed=await supabase.from('story_reactions').delete().eq('story_id',story.id).eq('user_id',currentUserId);
-      if(removed.error)alert('Could not update your reaction. Please try again.');
-      else react.textContent='♡ React';
-    }else if(error){alert('Could not send reaction. Please try again.');}
-    else react.textContent='♥ Reacted';
-    react.disabled=false;
-  });
+  if(react){
+    const existing=await supabase.from('story_reactions').select('reaction_type')
+      .eq('story_id',story.id).eq('user_id',currentUserId).maybeSingle();
+    if(!existing.error&&existing.data){react.textContent='♥ Reacted';react.dataset.reacted='true';}
+    react.addEventListener('click',async()=>{
+      react.disabled=true;
+      try{
+        if(react.dataset.reacted==='true'){
+          const removed=await supabase.from('story_reactions').delete().eq('story_id',story.id).eq('user_id',currentUserId);
+          if(removed.error)throw removed.error;
+          react.dataset.reacted='false';react.textContent='♡ React';
+        }else{
+          const added=await supabase.from('story_reactions').insert({story_id:story.id,user_id:currentUserId,reaction_type:'like'});
+          if(added.error)throw added.error;
+          react.dataset.reacted='true';react.textContent='♥ Reacted';
+        }
+      }catch(error){console.error('Story reaction failed:',error);alert('Could not update your reaction. Please try again.');}
+      finally{react.disabled=false;}
+    });
+  }
   const archive=document.getElementById('archiveStoryButton');
   if(archive)archive.addEventListener('click',async()=>{
     archive.disabled=true;
-    const {error}=await supabase.from('stories').update({archived_at:new Date().toISOString()}).eq('id',story.id).eq('author_id',currentUserId);
-    if(error){alert('Could not archive this story. Please try again.');archive.disabled=false;return;}
-    closeStoryModal();await loadStories();
+    try{
+      const {error}=await supabase.from('stories').update({archived_at:new Date().toISOString()}).eq('id',story.id).eq('author_id',currentUserId);
+      if(error)throw error;
+      closeStoryModal();await loadStories();
+    }catch(error){console.error('Story archive failed:',error);alert('Could not archive this story. Please try again.');archive.disabled=false;}
   });
   const viewers=document.getElementById('storyViewersButton');
   if(viewers)viewers.addEventListener('click',async()=>{
@@ -2311,20 +2335,37 @@ async function openStory(storyId){
   });
 }
 
-document.getElementById('createStoryButton')?.addEventListener('click',async()=>{
-  const content=prompt('Write your text Story (maximum 5,000 characters):');
-  if(content===null)return;
-  if(!content.trim()){alert('A Story cannot be empty.');return;}
-  if(content.length>5000){alert('Story is too long. Maximum 5,000 characters.');return;}
-  const visibility=confirm('Press OK for a Public Story. Press Cancel for Members only.')?'public':'members';
-  const button=document.getElementById('createStoryButton');
-  button.disabled=true;
-  const {error}=await supabase.from('stories').insert({
-    story_type:'text',content:content.trim(),visibility,author_id:currentUserId
-  });
-  button.disabled=false;
-  if(error){console.error('Story create failed:',error);alert('Story could not be published. Check that the Feed migration is applied to the development database.');return;}
-  await loadStories();
+function closeStoryCreate(){
+  document.getElementById('storyCreateBackdrop').hidden=true;
+  document.getElementById('storyCreateForm').reset();
+}
+
+document.getElementById('createStoryButton')?.addEventListener('click',()=>{
+  document.getElementById('storyCreateBackdrop').hidden=false;
+  document.getElementById('storyCreateContent').focus();
+});
+document.getElementById('closeStoryCreate')?.addEventListener('click',closeStoryCreate);
+document.getElementById('cancelStoryCreate')?.addEventListener('click',closeStoryCreate);
+document.getElementById('storyCreateBackdrop')?.addEventListener('click',event=>{
+  if(event.target.id==='storyCreateBackdrop')closeStoryCreate();
+});
+document.getElementById('storyCreateForm')?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const content=document.getElementById('storyCreateContent').value.trim();
+  const visibility=document.getElementById('storyCreateVisibility').value;
+  if(!content){alert('A Story cannot be empty.');return;}
+  const button=document.getElementById('publishStoryButton');
+  button.disabled=true;button.textContent='Publishing…';
+  try{
+    const {error}=await supabase.from('stories').insert({
+      story_type:'text',content,visibility,author_id:currentUserId
+    });
+    if(error)throw error;
+    closeStoryCreate();await loadStories();
+  }catch(error){
+    console.error('Story create failed:',error);
+    alert('Story could not be published. Check that the Feed migration is applied to the development database.');
+  }finally{button.disabled=false;button.textContent='Publish Story';}
 });
 
 document.getElementById('closeStoryModal')?.addEventListener('click',closeStoryModal);
