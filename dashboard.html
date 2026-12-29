@@ -1675,12 +1675,20 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
         const quoteContent=quote.trim();
         if(!quoteContent)throw new Error('Write something before publishing a quote repost.');
         if(quoteContent.length>5000)throw new Error('Quote repost must be 5,000 characters or fewer.');
-        const {data,error}=await supabase.from('post_reposts')
-          .insert({post_id:postId,user_id:user.id,quote_content:quoteContent})
-          .select('id').maybeSingle();
-        if(error)throw error;
-        if(!data)throw new Error('Quote repost was not confirmed. Refresh and try again.');
-        window.alert('Quote repost published.');
+        const {data:existing,error:lookupError}=await supabase.from('post_reposts')
+          .select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
+        if(lookupError)throw lookupError;
+        let saved;
+        if(existing){
+          saved=await supabase.from('post_reposts').update({quote_content:quoteContent})
+            .eq('id',existing.id).eq('user_id',user.id).select('id').maybeSingle();
+        }else{
+          saved=await supabase.from('post_reposts').insert({post_id:postId,user_id:user.id,quote_content:quoteContent})
+            .select('id').maybeSingle();
+        }
+        if(saved.error)throw saved.error;
+        if(!saved.data)throw new Error('Quote repost was not confirmed. Refresh and try again.');
+        window.alert(existing?'Your quote repost was updated.':'Quote repost published.');
       }else{
         const {data:existing,error:lookupError}=await supabase.from('post_reposts')
           .select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
