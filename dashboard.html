@@ -2513,6 +2513,7 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
       const {data:finalized,error:finalizeError}=await supabase.rpc('finalize_story_media',{p_story_id:storyId});
       if(finalizeError)throw finalizeError;
       if(finalized!==true)throw new Error('Story media could not be finalized.');
+      uploadedPath=null;
     }
     closeStoryCreate();
     await loadStories();
@@ -2522,7 +2523,7 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
       const {error:cleanupError}=await supabase.storage.from('story-media').remove([uploadedPath]);
       if(cleanupError)console.error('Pending Story media cleanup failed; scheduled cleanup will retry:',cleanupError);
     }
-    if(typeof storyId!=='undefined'){
+    if(storyId){
       const {error:rowCleanupError}=await supabase.from('stories').delete().eq('id',storyId).eq('upload_status','pending');
       if(rowCleanupError)console.error('Pending Story row cleanup failed; scheduled cleanup will retry:',rowCleanupError);
     }
