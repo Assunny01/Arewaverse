@@ -502,6 +502,9 @@ button{font-family:inherit;cursor:pointer}
   color:var(--gold);border-color:rgba(216,180,107,.65);background:rgba(216,180,107,.08)
 }
 .post-action:disabled{opacity:.5;cursor:wait}
+.quote-repost{margin:12px 0 4px 54px;padding:10px 12px;border:1px solid rgba(216,180,107,.24);border-radius:12px;background:rgba(7,20,38,.35)}
+.quote-repost strong{font-size:11px;color:var(--gold)}
+.quote-repost p{font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;color:var(--white)}
 .reaction-wrap{position:relative;display:inline-flex}
 .reaction-picker{position:absolute;left:0;bottom:calc(100% + 8px);z-index:30;display:flex;gap:5px;flex-wrap:wrap;width:max-content;max-width:min(310px,85vw);padding:7px;background:#0B1B30;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.4)}
 .reaction-picker[hidden]{display:none}
@@ -1224,6 +1227,12 @@ async function loadFeed(append = false){
   feedCursor = {created_at:lastPost.created_at,id:lastPost.id};
 
   const postIds = posts.map(post => post.id);
+  const {data:repostRows,error:repostError}=await supabase.from('post_reposts')
+    .select('id,post_id,user_id,quote_content,created_at,profiles(display_name,username)')
+    .in('post_id',postIds).order('created_at',{ascending:false});
+  if(repostError) console.warn('Reposts are unavailable until the Feed migration is applied:',repostError);
+  const reposts=repostRows||[];
+
   const [{data:reactionRows,error:reactionError},modernComments] = await Promise.all([
     supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
     supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
@@ -1262,6 +1271,12 @@ async function loadFeed(append = false){
     const postReactions = reactions.filter(item => item.post_id === post.id);
     const myReaction = postReactions.find(item => item.user_id === currentUserId);
     const postComments = comments.filter(item => item.post_id === post.id);
+    const postReposts=reposts.filter(item=>item.post_id===post.id);
+    const myRepost=postReposts.find(item=>item.user_id===currentUserId);
+    const quoteMarkup=postReposts.filter(item=>item.quote_content).map(item=>{
+      const quoteAuthor=item.profiles?.display_name||item.profiles?.username||'Member';
+      return `<div class="quote-repost"><strong>${escapeText(quoteAuthor)} quoted this</strong><p>${escapeText(item.quote_content)}</p></div>`;
+    }).join('');
     const postCommentIds = new Set(postComments.map(item=>item.id));
     const renderComment = (comment,depth=0,visited=new Set()) => {
       if(visited.has(comment.id)) return '';
@@ -1305,8 +1320,11 @@ async function loadFeed(append = false){
       <div class="post-content">${escapeText(post.content)}</div>
       ${post.location ? '<div class="post-location">⌖ '+escapeText(post.location)+'</div>' : ''}
       ${post.mood ? '<div class="post-mood">Feeling '+escapeText(post.mood)+'</div>' : ''}
+      ${quoteMarkup}
       <div class="post-actions">
         <div class="reaction-wrap"><button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">${myReaction ? ({like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'}[myReaction.reaction_type] || '👍 Like') : '♥ Like'} · ${postReactions.length}</button><div class="reaction-picker" hidden role="group" aria-label="Choose a reaction"><button type="button" data-reaction="like">👍 Like</button><button type="button" data-reaction="love">❤️ Love</button><button type="button" data-reaction="insightful">💡 Insightful</button><button type="button" data-reaction="support">🤝 Support</button></div></div>
+        <button class="post-action ${myRepost?'active':''}" type="button" data-action="repost" aria-pressed="${Boolean(myRepost)}">${myRepost?'↶ Undo Repost':'↻ Repost'} · ${postReposts.length}</button>
+        <button class="post-action" type="button" data-action="quote-repost">Quote</button>
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
         <button class="post-action" type="button" data-action="share">Share</button>
       </div>
@@ -1565,6 +1583,44 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
       window.alert(error.message || 'Could not delete this post. Please try again.');
       button.disabled=false;
     }
+    return;
+  }
+  if(action === 'repost' || action === 'quote-repost'){
+    button.disabled=true;
+    try{
+      const {data:{user},error:authError}=await supabase.auth.getUser();
+      if(authError) throw authError;
+      if(!user){window.location.href='login.html';return;}
+      if(action==='quote-repost'){
+        const quote=window.prompt('Add your thoughts to this quote repost (up to 5,000 characters):','');
+        if(quote===null)return;
+        const quoteContent=quote.trim();
+        if(!quoteContent)throw new Error('Write something before publishing a quote repost.');
+        if(quoteContent.length>5000)throw new Error('Quote repost must be 5,000 characters or fewer.');
+        const {data,error}=await supabase.from('post_reposts')
+          .insert({post_id:postId,user_id:user.id,quote_content:quoteContent})
+          .select('id').maybeSingle();
+        if(error)throw error;
+        if(!data)throw new Error('Quote repost was not confirmed. Refresh and try again.');
+        window.alert('Quote repost published.');
+      }else{
+        const {data:existing,error:lookupError}=await supabase.from('post_reposts')
+          .select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
+        if(lookupError)throw lookupError;
+        if(existing){
+          const {error}=await supabase.from('post_reposts').delete()
+            .eq('id',existing.id).eq('user_id',user.id);
+          if(error)throw error;
+        }else{
+          const {error}=await supabase.from('post_reposts').insert({post_id:postId,user_id:user.id});
+          if(error)throw error;
+        }
+      }
+      await loadFeed();
+    }catch(error){
+      console.error('Repost action failed:',error);
+      window.alert(error.message||'Could not update this repost. Please try again.');
+    }finally{button.disabled=false;}
     return;
   }
   if(action === 'toggle-comments'){
