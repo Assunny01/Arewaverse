@@ -197,6 +197,8 @@ a { color:inherit; text-decoration:none; }
   flex:0 0 auto;padding:9px 14px;border:1px solid transparent;
   border-radius:18px;background:rgba(7,20,38,.34);color:var(--muted);
 }
+.profile-activity-tabs button{flex:0 0 auto;padding:9px 16px;border:1px solid transparent;border-radius:18px;background:rgba(7,20,38,.34);color:var(--muted);font:inherit;cursor:pointer}
+.profile-activity-tabs button.active{color:var(--navy);background:var(--gold);border-color:var(--gold);font-weight:bold}
 .profile-tabs .active {
   color:var(--navy);
   background:var(--gold);
@@ -351,10 +353,13 @@ a { color:inherit; text-decoration:none; }
   </section>
 
   <section class="section">
-    <h2>Contributions</h2>
-    <div id="profilePosts" class="profile-post-list">
-      <p class="empty">Loading your contributions...</p>
-    </div>
+    <h2>Activity</h2>
+    <nav class="profile-tabs profile-activity-tabs" id="profileActivityTabs" aria-label="Posts and reposts">
+      <button type="button" class="active" data-profile-tab="posts" aria-pressed="true">Posts</button>
+      <button type="button" data-profile-tab="reposts" aria-pressed="false">Reposts</button>
+    </nav>
+    <div id="profilePosts" class="profile-post-list"><p class="empty">Loading your posts...</p></div>
+    <div id="profileReposts" class="profile-post-list" hidden><p class="empty">Loading your reposts...</p></div>
   </section>
 
   <div id="status">Connecting to AREWAVERSE...</div>
@@ -674,33 +679,24 @@ async function loadProfile() {
   const escapeProfileText = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
   const postsBox = document.getElementById('profilePosts');
-  postsBox.innerHTML = '<p class="empty">Loading your contributions...</p>';
-  const {data:allMyPosts,error:postsError} = await supabase
-    .from('posts')
-    .select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
-    .eq('author_id',profile.id)
-    .order('created_at',{ascending:false})
-    .limit(100);
-
-  const myPosts = (allMyPosts || []).filter(post =>
-    post.status === 'published' && !post.deleted_at
-  );
-
+  const repostsBox = document.getElementById('profileReposts');
+  postsBox.innerHTML = '<p class="empty">Loading your posts...</p>';
+  repostsBox.innerHTML = '<p class="empty">Loading your reposts...</p>';
+  const [{data:allMyPosts,error:postsError},{data:myRepostRows,error:repostsError}] = await Promise.all([
+    supabase.from('posts').select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
+      .eq('author_id',profile.id).order('created_at',{ascending:false}).limit(100),
+    supabase.from('post_reposts').select('id,post_id,quote_content,created_at')
+      .eq('user_id',profile.id).order('created_at',{ascending:false}).limit(100)
+  ]);
+  const myPosts=(allMyPosts||[]).filter(post=>post.status==='published'&&!post.deleted_at);
   if(postsError){
-    console.error('Profile contributions failed:',postsError);
-    postsBox.innerHTML = '<p class="empty">Contributions could not load: '+escapeProfileText(postsError.message || 'Database request failed')+'</p>';
-    return;
+    console.error('Profile posts failed:',postsError);
+    postsBox.innerHTML='<p class="empty">Posts could not load: '+escapeProfileText(postsError.message||'Database request failed')+'</p>';
   }
-
-  document.getElementById('contributionCount').textContent = String(myPosts.length);
-  if(!myPosts || myPosts.length===0){
-    postsBox.innerHTML = '<p class="empty">Your published contributions will appear here.</p>';
-    return;
-  }
-
-  const formatProfileTime = value => {
-    const date = new Date(value);
-    const seconds = Math.max(0,Math.floor((Date.now()-date.getTime())/1000));
+  document.getElementById('contributionCount').textContent=String(myPosts.length);
+  const formatProfileTime=value=>{
+    const date=new Date(value);
+    const seconds=Math.max(0,Math.floor((Date.now()-date.getTime())/1000));
     if(seconds<60)return 'Just now';
     if(seconds<3600)return Math.floor(seconds/60)+'m ago';
     if(seconds<86400)return Math.floor(seconds/3600)+'h ago';
@@ -708,18 +704,56 @@ async function loadProfile() {
     if(seconds<2419200)return Math.floor(seconds/604800)+'w ago';
     return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear()!==new Date().getFullYear()?'numeric':undefined});
   };
-  postsBox.innerHTML = myPosts.map(post => `
+  postsBox.innerHTML=myPosts.length?myPosts.map(post=>`
     <article class="member-post">
-      <div class="member-post-head">
-        <span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span>
-        <span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span>
-      </div>
+      <div class="member-post-head"><span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span><span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span></div>
       <div class="member-post-content">${escapeProfileText(post.content)}</div>
       ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
       ${post.mood?'<div class="member-post-location">Feeling '+escapeProfileText(post.mood)+'</div>':''}
       <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
-    </article>
-  `).join('');
+    </article>`).join(''):'<p class="empty">Your published posts will appear here.</p>';
+
+  if(repostsError){
+    console.warn('Profile reposts unavailable:',repostsError);
+    repostsBox.innerHTML='<p class="empty">Reposts are unavailable until the Feed migration is applied to the development database.</p>';
+  }else{
+    const repostRows=myRepostRows||[];
+    const originalIds=[...new Set(repostRows.map(item=>item.post_id))];
+    let originalRows=[];
+    if(originalIds.length){
+      const {data,error:originalError}=await supabase.from('posts')
+        .select('id,author_id,post_type,content,visibility,location,created_at,profiles(display_name,username)')
+        .in('id',originalIds).eq('status','published').is('deleted_at',null).in('visibility',['public','members']);
+      if(originalError)console.warn('Profile repost originals could not load:',originalError);
+      originalRows=data||[];
+    }
+    const originals=new Map(originalRows.map(item=>[item.id,item]));
+    const visibleReposts=repostRows.filter(item=>originals.has(item.post_id));
+    repostsBox.innerHTML=visibleReposts.length?visibleReposts.map(item=>{
+      const original=originals.get(item.post_id);
+      const author=original.profiles?.display_name||original.profiles?.username||'AREWAVERSE member';
+      return `<article class="member-post">
+        <div class="member-post-head"><span class="member-post-time">↻ Reposted ${escapeProfileText(formatProfileTime(item.created_at))}</span><span class="member-post-type">${escapeProfileText(original.post_type||'standard')}</span></div>
+        ${item.quote_content?`<div class="member-post-content">${escapeProfileText(item.quote_content)}</div>`:''}
+        <div class="member-post-audience">Original post by ${escapeProfileText(author)}</div>
+        <div class="member-post-content">${escapeProfileText(original.content)}</div>
+        <div class="member-post-audience">${escapeProfileText(original.visibility||'public')} · Original post</div>
+      </article>`;
+    }).join(''):'<p class="empty">Your reposts will appear here.</p>';
+  }
+
+  document.getElementById('profileActivityTabs').addEventListener('click',event=>{
+    const button=event.target.closest('[data-profile-tab]');
+    if(!button)return;
+    const tab=button.dataset.profileTab;
+    document.querySelectorAll('#profileActivityTabs [data-profile-tab]').forEach(item=>{
+      const active=item===button;
+      item.classList.toggle('active',active);
+      item.setAttribute('aria-pressed',String(active));
+    });
+    postsBox.hidden=tab!=='posts';
+    repostsBox.hidden=tab!=='reposts';
+  });
   } catch (loadError) {
     console.error('Profile page failed:', loadError);
     status.textContent = 'Profile error: ' + String(loadError?.message || loadError);
