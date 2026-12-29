@@ -1087,8 +1087,15 @@ button{font-family:inherit;cursor:pointer}
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-const SUPABASE_URL = 'https://mchsdzxfwvblpqqqarvz.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
+// PR deploy previews use the isolated AREWAVERSE-DEV project.
+// Production domains and the main site continue using Production credentials.
+const IS_DEV_PREVIEW = window.location.hostname.startsWith('deploy-preview-');
+const SUPABASE_URL = IS_DEV_PREVIEW
+  ? 'https://yiwtgqxyudfdtlsmwgcr.supabase.co'
+  : 'https://mchsdzxfwvblpqqqarvz.supabase.co';
+const SUPABASE_KEY = IS_DEV_PREVIEW
+  ? 'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe'
+  : 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
 let currentUserId = null;
 let activeDraftId = null;
