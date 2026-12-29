@@ -1224,17 +1224,27 @@ async function loadFeed(append = false){
   feedCursor = {created_at:lastPost.created_at,id:lastPost.id};
 
   const postIds = posts.map(post => post.id);
-  const [{data:reactionRows,error:reactionError},{data:commentRows,error:commentError}] = await Promise.all([
+  const [{data:reactionRows,error:reactionError},modernComments] = await Promise.all([
     supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
     supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
   ]);
-  // Feed posts and comments remain visible even if the optional interaction tables are unavailable.
+  // Backward compatibility: keep ordinary comments visible before the dev migration is applied.
+  let commentRows=modernComments.data;
+  let commentError=modernComments.error;
+  if(commentError){
+    console.warn('Reply fields unavailable; loading existing comments without reply nesting:',commentError);
+    const legacyComments=await supabase.from('post_comments')
+      .select('id,post_id,author_id,content,created_at,profiles(display_name,username)')
+      .in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true});
+    commentRows=legacyComments.data;
+    commentError=legacyComments.error;
+  }
   if(reactionError || commentError){
     console.warn('Some feed interactions could not load:',reactionError || commentError);
   }
   if(requestId !== feedLoadSequence) return;
   const reactions = reactionRows || [];
-  const comments = commentRows || [];
+  const comments = (commentRows || []).map(comment=>({...comment,parent_comment_id:comment.parent_comment_id||null}));
   let commentLikes = [];
   if(comments.length){
     const {data:likeRows,error:likeError}=await supabase.from('post_comment_likes')
