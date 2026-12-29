@@ -232,6 +232,33 @@ create index if not exists stories_active_visibility_idx
 create index if not exists stories_author_created_idx
   on public.stories (author_id, created_at desc);
 
+-- Keep the 24-hour lifetime enforceable even if a client sends direct UPDATEs.
+-- Authors may archive/edit their story, but cannot reset its creation or expiry time.
+create or replace function public.arewaverse_protect_story_lifetime()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if new.author_id is distinct from old.author_id then
+    raise exception 'A story author cannot be changed';
+  end if;
+
+  if new.created_at is distinct from old.created_at
+     or new.expires_at is distinct from old.expires_at then
+    raise exception 'A story creation or expiry time cannot be changed';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists arewaverse_protect_story_lifetime on public.stories;
+create trigger arewaverse_protect_story_lifetime
+before update of author_id, created_at, expires_at
+on public.stories
+for each row execute function public.arewaverse_protect_story_lifetime();
+
 alter table public.stories enable row level security;
 grant select, insert, update, delete on public.stories to authenticated;
 grant select on public.stories to anon;
