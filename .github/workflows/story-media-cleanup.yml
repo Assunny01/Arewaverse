@@ -16,13 +16,16 @@ jobs:
         env:
           CLEANUP_URL: ${{ secrets.STORY_CLEANUP_URL }}
           CLEANUP_SECRET: ${{ secrets.STORY_CLEANUP_SECRET }}
+          ANON_KEY: ${{ secrets.STORY_CLEANUP_ANON_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "$CLEANUP_URL" ] || [ -z "$CLEANUP_SECRET" ]; then
-            echo "Missing STORY_CLEANUP_URL or STORY_CLEANUP_SECRET repository secrets."
+          if [ -z "$CLEANUP_URL" ] || [ -z "$CLEANUP_SECRET" ] || [ -z "$ANON_KEY" ]; then
+            echo "Missing Story cleanup URL, secret, or anon-key repository secret."
             exit 1
           fi
           curl --fail-with-body --silent --show-error \
             --request POST \
+            --header "Authorization: Bearer $ANON_KEY" \
+            --header "apikey: $ANON_KEY" \
             --header "x-story-cleanup-secret: $CLEANUP_SECRET" \
             "$CLEANUP_URL"
