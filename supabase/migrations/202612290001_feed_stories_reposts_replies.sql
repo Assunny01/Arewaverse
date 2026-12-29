@@ -390,7 +390,7 @@ create index if not exists story_reactions_story_idx
   on public.story_reactions (story_id);
 
 alter table public.story_reactions enable row level security;
-grant select, insert, delete on public.story_reactions to authenticated;
+grant select, insert, update, delete on public.story_reactions to authenticated;
 
 drop policy if exists "Story authors and reactors can read story reactions"
   on public.story_reactions;
@@ -409,6 +409,27 @@ drop policy if exists "Members can react to visible stories"
   on public.story_reactions;
 create policy "Members can react to visible stories"
 on public.story_reactions for insert to authenticated
+with check (
+  user_id = auth.uid()
+  and exists (
+    select 1 from public.stories s
+    where s.id = story_reactions.story_id
+      and s.author_id <> auth.uid()
+      and s.archived_at is null
+      and s.expires_at > now()
+      and (
+        s.visibility = 'public'
+        or (s.visibility = 'members' and auth.uid() is not null)
+      )
+  )
+);
+
+-- Allow a member to change only their own reaction on a still-visible story.
+drop policy if exists "Members can update their own story reactions"
+  on public.story_reactions;
+create policy "Members can update their own story reactions"
+on public.story_reactions for update to authenticated
+using (user_id = auth.uid())
 with check (
   user_id = auth.uid()
   and exists (
