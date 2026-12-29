@@ -475,7 +475,13 @@ button{font-family:inherit;cursor:pointer}
 .post-menu-panel button:hover{background:rgba(216,180,107,.12);color:var(--gold)}
 .post-menu-panel .post-delete-action{color:#F0A0A0}
 .comment-item{position:relative}
+.comment-thread{margin-left:calc(var(--comment-depth,0) * 13px);border-left:1px solid rgba(216,180,107,.2);padding-left:9px}
 .comment-content{display:inline;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-tools{display:flex;gap:12px;margin-top:5px}
+.comment-tool{border:0;background:transparent;color:var(--muted);padding:2px 4px;font:inherit;font-size:11px}
+.comment-tool.active{color:var(--gold)}
+.comment-reply-form{display:flex;gap:7px;margin-top:8px}
+.comment-reply-form[hidden]{display:none}
 .comment-item.long-press-ready{background:rgba(216,180,107,.08);border-radius:8px}
 .comment-owner-menu{display:flex;gap:7px;margin-top:7px}
 .comment-owner-menu[hidden]{display:none}
@@ -1218,17 +1224,19 @@ async function loadFeed(append = false){
   feedCursor = {created_at:lastPost.created_at,id:lastPost.id};
 
   const postIds = posts.map(post => post.id);
-  const [{data:reactionRows,error:reactionError},{data:commentRows,error:commentError}] = await Promise.all([
+  const [{data:reactionRows,error:reactionError},{data:commentRows,error:commentError},{data:commentLikeRows,error:commentLikeError}] = await Promise.all([
     supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
-    supabase.from('post_comments').select('id,post_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
+    supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true}),
+    supabase.from('post_comment_likes').select('comment_id,user_id').in('comment_id',comments.map(comment=>comment.id))
   ]);
-  // Feed posts must remain visible even if the optional interaction tables are unavailable.
-  if(reactionError || commentError){
-    console.warn('Some feed interactions could not load:',reactionError || commentError);
+  // Feed posts and comments remain visible even if the optional interaction tables are unavailable.
+  if(reactionError || commentError || commentLikeError){
+    console.warn('Some feed interactions could not load:',reactionError || commentError || commentLikeError);
   }
   if(requestId !== feedLoadSequence) return;
   const reactions = reactionRows || [];
   const comments = commentRows || [];
+  const commentLikes = commentLikeRows || [];
   const postMarkup = posts.map(post => {
     const profile = post.profiles || {};
     const author = profile.display_name || profile.username || 'AREWAVERSE member';
@@ -1239,14 +1247,36 @@ async function loadFeed(append = false){
     const postReactions = reactions.filter(item => item.post_id === post.id);
     const myReaction = postReactions.find(item => item.user_id === currentUserId);
     const postComments = comments.filter(item => item.post_id === post.id);
-    const commentMarkup = postComments.map(comment => {
+    const postCommentIds = new Set(postComments.map(item=>item.id));
+    const renderComment = (comment,depth=0,visited=new Set()) => {
+      if(visited.has(comment.id)) return '';
+      visited.add(comment.id);
       const commenter = comment.profiles?.display_name || comment.profiles?.username || 'Member';
       const isOwnComment = comment.author_id === currentUserId;
-      return `<div class="comment-item" data-comment-id="${escapeText(comment.id)}" data-own-comment="${isOwnComment}">
-        <span class="comment-author">${escapeText(commenter)}</span><span class="comment-content">${escapeText(comment.content)}</span>
-        ${isOwnComment ? '<span class="comment-longpress-hint">Press and hold your comment for options</span><div class="comment-owner-menu" hidden><button type="button" data-action="edit-comment">Edit</button><button type="button" data-action="delete-comment">Delete</button></div>' : ''}
+      const likes = commentLikes.filter(item=>item.comment_id===comment.id);
+      const likedByMe = likes.some(item=>item.user_id===currentUserId);
+      const children = postComments.filter(item=>item.parent_comment_id===comment.id);
+      const childMarkup = children.map(child=>renderComment(child,depth+1,visited)).join('');
+      return `<div class="comment-thread" style="--comment-depth:${Math.min(depth,4)}">
+        <div class="comment-item" data-comment-id="${escapeText(comment.id)}" data-own-comment="${isOwnComment}">
+          <div><span class="comment-author">${escapeText(commenter)}</span><span class="comment-content">${escapeText(comment.content)}</span></div>
+          <div class="comment-tools">
+            <button type="button" class="comment-tool ${likedByMe?'active':''}" data-action="like-comment" aria-pressed="${likedByMe}">♥ ${likes.length}</button>
+            <button type="button" class="comment-tool" data-action="reply-comment">Reply</button>
+          </div>
+          <form class="comment-reply-form" hidden>
+            <input class="comment-input" name="comment" maxlength="3000" required placeholder="Write a reply..." aria-label="Write a reply">
+            <button class="comment-submit" type="submit">Reply</button>
+          </form>
+          ${isOwnComment ? '<span class="comment-longpress-hint">Press and hold your comment for options</span><div class="comment-owner-menu" hidden><button type="button" data-action="edit-comment">Edit</button><button type="button" data-action="delete-comment">Delete</button></div>' : ''}
+        </div>
+        ${childMarkup}
       </div>`;
-    }).join('');
+    };
+    const roots = postComments.filter(item=>!item.parent_comment_id || !postCommentIds.has(item.parent_comment_id));
+    const visitedComments = new Set();
+    const commentMarkup = roots.map(comment=>renderComment(comment,0,visitedComments)).join('') +
+      postComments.filter(item=>!visitedComments.has(item.id)).map(comment=>renderComment(comment,0,visitedComments)).join('');
     return `<article class="post-card" data-post-id="${escapeText(post.id)}">
       <div class="post-author">
         ${avatar}
@@ -1409,6 +1439,35 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
   if(!button) return;
   const action = button.dataset.action;
   const commentItem = button.closest('[data-comment-id]');
+  if(commentItem && action === 'reply-comment'){
+    const replyForm=commentItem.querySelector('.comment-reply-form');
+    if(replyForm){replyForm.hidden=!replyForm.hidden;if(!replyForm.hidden)replyForm.querySelector('input')?.focus();}
+    return;
+  }
+  if(commentItem && action === 'like-comment'){
+    button.disabled=true;
+    try{
+      const {data:{user},error:authError}=await supabase.auth.getUser();
+      if(authError) throw authError;
+      if(!user){window.location.href='login.html';return;}
+      const commentId=commentItem.dataset.commentId;
+      const {data:existing,error:lookupError}=await supabase.from('post_comment_likes').select('id').eq('comment_id',commentId).eq('user_id',user.id).maybeSingle();
+      if(lookupError) throw lookupError;
+      if(existing){
+        const {error}=await supabase.from('post_comment_likes').delete().eq('id',existing.id).eq('user_id',user.id);
+        if(error) throw error;
+        const count=Math.max(0,Number(button.textContent.replace(/[^0-9]/g,''))-1);
+        button.textContent='♥ '+count;button.classList.remove('active');button.setAttribute('aria-pressed','false');
+      }else{
+        const {error}=await supabase.from('post_comment_likes').insert({comment_id:commentId,user_id:user.id});
+        if(error) throw error;
+        const count=Number(button.textContent.replace(/[^0-9]/g,''))+1;
+        button.textContent='♥ '+count;button.classList.add('active');button.setAttribute('aria-pressed','true');
+      }
+    }catch(error){console.error('Comment like failed:',error);window.alert(error.message||'Could not update this comment like.');}
+    finally{button.disabled=false;}
+    return;
+  }
   if(commentItem && (action === 'edit-comment' || action === 'delete-comment')){
     const commentId = commentItem.dataset.commentId;
     button.disabled = true;
@@ -1581,10 +1640,11 @@ feedPostsElement.addEventListener('click',async event=>{
   event.preventDefault();await savePostReaction(card,button,choice.dataset.reaction,true);
 });
 document.getElementById('feedPosts').addEventListener('submit',async event=>{
-  const form = event.target.closest('.comment-form');
+  const form = event.target.closest('.comment-form,.comment-reply-form');
   if(!form) return;
   event.preventDefault();
   const card = form.closest('[data-post-id]');
+  const parentComment = form.closest('[data-comment-id]');
   const input = form.querySelector('[name="comment"]');
   const submit = form.querySelector('button');
   const content = input.value.trim();
@@ -1595,17 +1655,17 @@ document.getElementById('feedPosts').addEventListener('submit',async event=>{
     if(authError) throw authError;
     const user = data?.user;
     if(!user){window.location.href='login.html';return;}
-    const {error} = await supabase.from('post_comments').insert({
-      post_id:card.dataset.postId,author_id:user.id,content
-    });
+    const payload={post_id:card.dataset.postId,author_id:user.id,content};
+    if(parentComment) payload.parent_comment_id=parentComment.dataset.commentId;
+    const {error} = await supabase.from('post_comments').insert(payload);
     if(error) throw error;
     input.value = '';
     await loadFeed();
     const updatedCard = document.querySelector('[data-post-id="'+CSS.escape(card.dataset.postId)+'"]');
     if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
   }catch(error){
-    console.error('Comment failed:',error);
-    window.alert(error.message || 'Comment could not be sent. Your text is still available; please try again.');
+    console.error(parentComment?'Reply failed:':'Comment failed:',error);
+    window.alert(error.message || 'Your comment could not be sent. Your text is still available; please try again.');
   }finally{
     if(submit.isConnected) submit.disabled = false;
   }
