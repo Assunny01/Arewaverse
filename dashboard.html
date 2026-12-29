@@ -1209,7 +1209,7 @@ async function loadFeed(){
       ${post.location ? '<div class="post-location">⌖ '+escapeText(post.location)+'</div>' : ''}
       ${post.mood ? '<div class="post-mood">Feeling '+escapeText(post.mood)+'</div>' : ''}
       <div class="post-actions">
-        <div class="reaction-wrap"><button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">♥ ${myReaction ? (myReaction.reaction_type || 'like') : 'Like'} · ${postReactions.length}</button><div class="reaction-picker" hidden role="group" aria-label="Choose a reaction"><button type="button" data-reaction="like">👍 Like</button><button type="button" data-reaction="love">❤️ Love</button><button type="button" data-reaction="insightful">💡 Insightful</button><button type="button" data-reaction="support">🤝 Support</button></div></div>
+        <div class="reaction-wrap"><button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">${myReaction ? ({like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'}[myReaction.reaction_type] || '👍 Like') : '♥ Like'} · ${postReactions.length}</button><div class="reaction-picker" hidden role="group" aria-label="Choose a reaction"><button type="button" data-reaction="like">👍 Like</button><button type="button" data-reaction="love">❤️ Love</button><button type="button" data-reaction="insightful">💡 Insightful</button><button type="button" data-reaction="support">🤝 Support</button></div></div>
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
         <button class="post-action" type="button" data-action="share">Share</button>
       </div>
@@ -1484,11 +1484,19 @@ feedPostsElement.addEventListener('pointerdown',event=>{
   if(reactionButton){
     reactionButton.dataset.longPressed='false';
     window.clearTimeout(reactionHoldTimer);
-    reactionHoldTimer=window.setTimeout(()=>{
-      reactionButton.dataset.longPressed='true';
-      const picker=reactionButton.parentElement.querySelector('.reaction-picker');
-      if(picker)picker.hidden=false;
-      if(navigator.vibrate)navigator.vibrate(25);
+    reactionHoldTimer=window.setTimeout(async()=>{
+      try{
+        const {data:{user},error}=await supabase.auth.getUser();
+        if(error) throw error;
+        if(!user){window.location.href='login.html';return;}
+        reactionButton.dataset.longPressed='true';
+        const picker=reactionButton.parentElement.querySelector('.reaction-picker');
+        if(picker)picker.hidden=false;
+        if(navigator.vibrate)navigator.vibrate(25);
+      }catch(error){
+        console.error('Reaction authentication check failed:',error);
+        window.location.href='login.html';
+      }
     },550);
   }
   const comment = event.target.closest('.comment-item[data-own-comment="true"]');
