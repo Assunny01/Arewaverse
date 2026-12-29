@@ -2456,12 +2456,12 @@ function closeStoryCreate(){
   if(returnTarget?.isConnected)returnTarget.focus();
 }
 document.getElementById('storyCreateType')?.addEventListener('change',storyMediaTypeChanged);
-document.getElementById('createStoryButton')?.addEventListener('click',()=>{
+function openStoryComposer(){
   storyCreateReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   document.getElementById('storyCreateBackdrop').hidden=false;
   storyMediaTypeChanged();
   document.getElementById('storyCreateType').focus();
-});
+}
 document.getElementById('closeStoryCreate')?.addEventListener('click',closeStoryCreate);
 document.getElementById('cancelStoryCreate')?.addEventListener('click',closeStoryCreate);
 document.getElementById('storyCreateBackdrop')?.addEventListener('click',event=>{
@@ -2543,8 +2543,7 @@ document.getElementById('storyModalBackdrop')?.addEventListener('click',event=>{
   if(event.target.id==='storyModalBackdrop')closeStoryModal();
 });
 document.getElementById('storyList')?.addEventListener('click',event=>{
-  const archive=event.target.closest('#toggleStoryArchive');
-  if(archive){showStoryArchive=!showStoryArchive;loadStories();return;}
+  if(event.target.closest('#createStoryButton')){openStoryComposer();return;}
   const tile=event.target.closest('[data-open-story]');
   if(tile)openStory(tile.dataset.openStory);
 });
