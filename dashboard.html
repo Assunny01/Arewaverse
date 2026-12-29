@@ -2258,7 +2258,7 @@ async function loadStories(){
     const remainingMs=new Date(story.expires_at).getTime()-Date.now();
     const expiry=story.archived_at?'Archived':(remainingMs<=0?'Expired':remainingMs<3600000?Math.max(1,Math.ceil(remainingMs/60000))+'m left':remainingMs<86400000?Math.ceil(remainingMs/3600000)+'h left':'Active');
     return '<button class="story-tile '+(isOwn?'own':'')+'" type="button" data-open-story="'+escapeText(story.id)+'">'+
-      '<span class="story-avatar">'+initial+'</span>'+
+      '<span class="story-avatar">'+(typeof story.profiles?.avatar_url==='string' && /^https:\/\//i.test(story.profiles.avatar_url) ? '<img src="'+escapeText(story.profiles.avatar_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : initial)+'</span>'+
       '<span class="story-tile-name">'+escapeText(name)+'</span>'+
       '<span class="story-tile-meta">'+(isOwn?'Your story · ':'')+escapeText(expiry)+'</span>'+
       '</button>';
@@ -2268,6 +2268,7 @@ async function loadStories(){
 function closeStoryModal(){
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
+  document.getElementById('closeStoryModal')?.focus();
 }
 
 async function openStory(storyId){
@@ -2281,7 +2282,7 @@ async function openStory(storyId){
   body.innerHTML='<div class="story-modal-content">'+escapeText(story.content||'')+'</div>'+
     '<div class="story-modal-note">'+escapeText(story.visibility)+' · '+escapeText(formatPostDate(story.created_at))+' · Expires after 24 hours</div>'+
     '<div class="story-modal-actions">'+
-    (!own&&!story.archived_at?'<button class="story-small-button" id="storyLikeButton" type="button">♡ React</button>':'')+
+    (!own&&!story.archived_at?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
     (own&&!story.archived_at?'<button class="story-small-button" id="archiveStoryButton" type="button">Archive story</button>':'')+
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
     '</div><div class="story-viewers" id="storyViewers" hidden></div>';
@@ -2297,22 +2298,63 @@ async function openStory(storyId){
   if(react){
     const existing=await supabase.from('story_reactions').select('reaction_type')
       .eq('story_id',story.id).eq('user_id',currentUserId).maybeSingle();
-    if(!existing.error&&existing.data){react.textContent='♥ Reacted';react.dataset.reacted='true';}
-    react.addEventListener('click',async()=>{
+    if(existing.error)console.warn('Story reaction state unavailable:',existing.error);
+    if(!existing.error&&existing.data){
+      const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
+      react.dataset.reacted='true';react.dataset.reaction=existing.data.reaction_type;
+      react.textContent=labels[existing.data.reaction_type]||'♥ Reacted';
+      react.setAttribute('aria-pressed','true');
+    }
+    const saveStoryReaction=async type=>{
       react.disabled=true;
       try{
-        if(react.dataset.reacted==='true'){
-          const removed=await supabase.from('story_reactions').delete().eq('story_id',story.id).eq('user_id',currentUserId);
-          if(removed.error)throw removed.error;
-          react.dataset.reacted='false';react.textContent='♡ React';
+        const {data:current,error:lookupError}=await supabase.from('story_reactions')
+          .select('id,reaction_type').eq('story_id',story.id).eq('user_id',currentUserId).maybeSingle();
+        if(lookupError)throw lookupError;
+        let result;
+        if(current&&current.reaction_type===type){
+          result=await supabase.from('story_reactions').delete().eq('id',current.id);
+          if(result.error)throw result.error;
+          react.dataset.reacted='false';react.dataset.reaction='';
+          react.textContent='♡ Like';react.setAttribute('aria-pressed','false');
+        }else if(current){
+          result=await supabase.from('story_reactions').update({reaction_type:type}).eq('id',current.id);
+          if(result.error)throw result.error;
+          const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
+          react.dataset.reacted='true';react.dataset.reaction=type;
+          react.textContent=labels[type];react.setAttribute('aria-pressed','true');
         }else{
-          const added=await supabase.from('story_reactions').insert({story_id:story.id,user_id:currentUserId,reaction_type:'like'});
-          if(added.error)throw added.error;
-          react.dataset.reacted='true';react.textContent='♥ Reacted';
+          result=await supabase.from('story_reactions').insert({story_id:story.id,user_id:currentUserId,reaction_type:type});
+          if(result.error)throw result.error;
+          const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
+          react.dataset.reacted='true';react.dataset.reaction=type;
+          react.textContent=labels[type];react.setAttribute('aria-pressed','true');
         }
+        document.getElementById('storyReactionPicker').hidden=true;
       }catch(error){console.error('Story reaction failed:',error);alert('Could not update your reaction. Please try again.');}
       finally{react.disabled=false;}
+    };
+    react.addEventListener('click',async event=>{
+      if(react.dataset.longPressed==='true'){event.preventDefault();react.dataset.longPressed='false';return;}
+      await saveStoryReaction('like');
     });
+    document.getElementById('storyReactionPicker').addEventListener('click',event=>{
+      const choice=event.target.closest('[data-story-reaction]');
+      if(choice)saveStoryReaction(choice.dataset.storyReaction);
+    });
+    let storyHoldTimer=null;
+    react.addEventListener('pointerdown',()=>{
+      react.dataset.longPressed='false';
+      window.clearTimeout(storyHoldTimer);
+      storyHoldTimer=window.setTimeout(()=>{
+        react.dataset.longPressed='true';
+        document.getElementById('storyReactionPicker').hidden=false;
+        if(navigator.vibrate)navigator.vibrate(25);
+      },550);
+    });
+    ['pointerup','pointercancel','pointerleave'].forEach(type=>
+      react.addEventListener(type,()=>window.clearTimeout(storyHoldTimer)));
+    react.addEventListener('contextmenu',event=>event.preventDefault());
   }
   const archive=document.getElementById('archiveStoryButton');
   if(archive)archive.addEventListener('click',async()=>{
@@ -2368,6 +2410,14 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
   }finally{button.disabled=false;button.textContent='Publish Story';}
 });
 
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    const storyOpen=!document.getElementById('storyModalBackdrop').hidden;
+    const composerOpen=!document.getElementById('storyCreateBackdrop').hidden;
+    if(storyOpen){event.preventDefault();closeStoryModal();}
+    else if(composerOpen){event.preventDefault();closeStoryCreate();}
+  }
+});
 document.getElementById('closeStoryModal')?.addEventListener('click',closeStoryModal);
 document.getElementById('storyModalBackdrop')?.addEventListener('click',event=>{
   if(event.target.id==='storyModalBackdrop')closeStoryModal();
