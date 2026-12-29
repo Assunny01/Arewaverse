@@ -2220,6 +2220,8 @@ if(!('DeviceMotionEvent' in window)) setMotionStatus('not supported');
 const storyCache = new Map();
 let activeStoryId = null;
 let showStoryArchive = false;
+let storyModalReturnFocus = null;
+let storyCreateReturnFocus = null;
 
 function storyAuthorName(story){
   return story.profiles?.display_name || story.profiles?.username || 'AREWAVERSE member';
@@ -2268,18 +2270,26 @@ async function loadStories(){
 function closeStoryModal(){
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
-  document.getElementById('closeStoryModal')?.focus();
+  const returnTarget=storyModalReturnFocus;
+  storyModalReturnFocus=null;
+  if(returnTarget?.isConnected)returnTarget.focus();
 }
 
 async function openStory(storyId){
   const story=storyCache.get(storyId);
   if(!story)return;
+  if(story.author_id!==currentUserId && (story.archived_at || new Date(story.expires_at).getTime()<=Date.now())){
+    await loadStories();
+    return;
+  }
+  storyModalReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   activeStoryId=storyId;
   const own=story.author_id===currentUserId;
   const body=document.getElementById('storyModalBody');
   const title=document.getElementById('storyModalTitle');
   title.textContent=storyAuthorName(story);
-  body.innerHTML='<div class="story-modal-content">'+escapeText(story.content||'')+'</div>'+
+  const storyBody=story.story_type==='text'?escapeText(story.content||''):'This Story format is not available yet.';
+  body.innerHTML='<div class="story-modal-content">'+storyBody+'</div>'+
     '<div class="story-modal-note">'+escapeText(story.visibility)+' · '+escapeText(formatPostDate(story.created_at))+' · Expires after 24 hours</div>'+
     '<div class="story-modal-actions">'+
     (!own&&!story.archived_at?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
@@ -2287,6 +2297,7 @@ async function openStory(storyId){
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
     '</div><div class="story-viewers" id="storyViewers" hidden></div>';
   document.getElementById('storyModalBackdrop').hidden=false;
+  document.getElementById('closeStoryModal')?.focus();
   if(!own&&!story.archived_at){
     const {error}=await supabase.from('story_views').upsert(
       {story_id:story.id,viewer_id:currentUserId},
@@ -2380,9 +2391,13 @@ async function openStory(storyId){
 function closeStoryCreate(){
   document.getElementById('storyCreateBackdrop').hidden=true;
   document.getElementById('storyCreateForm').reset();
+  const returnTarget=storyCreateReturnFocus;
+  storyCreateReturnFocus=null;
+  if(returnTarget?.isConnected)returnTarget.focus();
 }
 
 document.getElementById('createStoryButton')?.addEventListener('click',()=>{
+  storyCreateReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   document.getElementById('storyCreateBackdrop').hidden=false;
   document.getElementById('storyCreateContent').focus();
 });
