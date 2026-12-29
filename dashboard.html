@@ -2287,7 +2287,8 @@ async function loadStories(){
   const list=document.getElementById('storyList');
   if(!list)return;
   const {data,error}=await supabase.from('stories')
-    .select('id,author_id,story_type,content,media_path,visibility,created_at,expires_at,profiles(display_name,username,avatar_url)')
+    .select('id,author_id,story_type,content,media_path,visibility,upload_status,created_at,expires_at,profiles(display_name,username,avatar_url)')
+    .eq('upload_status','ready')
     .is('archived_at',null)
     .gt('expires_at',new Date().toISOString())
     .order('created_at',{ascending:false}).limit(100);
@@ -2495,24 +2496,34 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
     if(type!=='text'){
       const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
       mediaPath=currentUserId+'/'+storyId+'/'+crypto.randomUUID()+'.'+extension;
+    }
+    const {error:insertError}=await supabase.from('stories').insert({
+      id:storyId,story_type:type,content:type==='text'?content:null,
+      media_path:mediaPath,visibility,author_id:currentUserId,
+      upload_status:type==='text'?'ready':'pending'
+    });
+    if(insertError)throw insertError;
+    if(type!=='text'){
       const {error:uploadError}=await supabase.storage.from('story-media').upload(mediaPath,file,{
         cacheControl:'3600',upsert:false,contentType:file.type
       });
       if(uploadError)throw uploadError;
       uploadedPath=mediaPath;
+      const {data:finalized,error:finalizeError}=await supabase.rpc('finalize_story_media',{p_story_id:storyId});
+      if(finalizeError)throw finalizeError;
+      if(finalized!==true)throw new Error('Story media could not be finalized.');
     }
-    const {error:insertError}=await supabase.from('stories').insert({
-      id:storyId,story_type:type,content:type==='text'?content:null,
-      media_path:mediaPath,visibility,author_id:currentUserId
-    });
-    if(insertError)throw insertError;
     closeStoryCreate();
     await loadStories();
   }catch(error){
     console.error('Story publish failed:',error);
     if(uploadedPath){
       const {error:cleanupError}=await supabase.storage.from('story-media').remove([uploadedPath]);
-      if(cleanupError)console.error('Orphan Story upload cleanup failed:',cleanupError);
+      if(cleanupError)console.error('Pending Story media cleanup failed; scheduled cleanup will retry:',cleanupError);
+    }
+    if(typeof storyId!=='undefined'){
+      const {error:rowCleanupError}=await supabase.from('stories').delete().eq('id',storyId).eq('upload_status','pending');
+      if(rowCleanupError)console.error('Pending Story row cleanup failed; scheduled cleanup will retry:',rowCleanupError);
     }
     alert('Story could not be published. Check your connection and confirm the development Storage migration is applied.');
   }finally{
