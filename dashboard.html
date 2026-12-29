@@ -2303,6 +2303,8 @@ async function loadStories(){
   const addStoryTile='<button class="story-add-tile" id="createStoryButton" type="button" aria-label="Create a Story"><span class="story-avatar story-add-avatar" aria-hidden="true">＋</span><span class="story-tile-name">Your story</span></button>';
   if(!stories.length){
     list.innerHTML=addStoryTile+'<p class="story-empty">No stories yet.</p>';
+    const createTile=list.querySelector('#createStoryButton');
+    if(createTile)createTile.addEventListener('click',openStoryComposer);
     return;
   }
   list.innerHTML=addStoryTile+stories.map(story=>{
