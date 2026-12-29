@@ -160,6 +160,10 @@ create index if not exists post_reposts_user_created_idx
 
 alter table public.post_reposts enable row level security;
 grant select, insert, delete on public.post_reposts to authenticated;
+-- Quote edits are limited to the quote_content column; members cannot rewrite
+-- repost ownership, original post identity, or creation timestamps.
+revoke update on public.post_reposts from authenticated;
+grant update (quote_content) on public.post_reposts to authenticated;
 
 drop policy if exists "Members can read reposts of visible posts"
   on public.post_reposts;
@@ -195,6 +199,13 @@ drop policy if exists "Members can undo their own reposts"
 create policy "Members can undo their own reposts"
 on public.post_reposts for delete to authenticated
 using (user_id = auth.uid());
+
+drop policy if exists "Members can edit their own quote reposts"
+  on public.post_reposts;
+create policy "Members can edit their own quote reposts"
+on public.post_reposts for update to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------------
 -- 4. Stories.
