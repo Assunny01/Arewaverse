@@ -738,6 +738,34 @@ button{font-family:inherit;cursor:pointer}
 .motion-hint{color:var(--muted);font-size:11px;line-height:1.6;margin-top:17px}
 @media(max-width:650px){.motion-menu-btn{padding:8px 10px}.top-actions{gap:7px}.logout-button{display:none}}
 
+
+/* STORIES — integrated at the top of the Feed */
+.stories-section{margin:0 0 16px;padding:13px;background:linear-gradient(145deg,#10233B,#0B1B30);border:1px solid var(--line);border-radius:15px}
+.stories-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.stories-heading h2{margin:0;color:var(--gold);font-size:15px}
+.story-create-button,.story-small-button{border:1px solid rgba(216,180,107,.45);border-radius:18px;background:#173B63;color:var(--white);padding:8px 12px;font:inherit;font-size:11px}
+.story-list{display:flex;gap:10px;overflow-x:auto;padding:3px 1px 7px;scrollbar-width:thin}
+.story-tile{flex:0 0 105px;min-height:116px;border:1px solid var(--line);border-radius:13px;background:#0B1B30;padding:9px;text-align:left;color:var(--white);display:flex;flex-direction:column;gap:7px}
+.story-tile.own{border-color:rgba(216,180,107,.65)}
+.story-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#173B63;border:2px solid var(--gold);color:var(--gold);font-weight:bold;overflow:hidden}
+.story-avatar img{width:100%;height:100%;object-fit:cover}
+.story-tile-name{font-size:11px;font-weight:bold;overflow-wrap:anywhere}
+.story-tile-meta{font-size:9px;color:var(--muted)}
+.story-empty{font-size:12px;color:var(--muted);padding:8px 2px}
+.story-modal-backdrop{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:15px}
+.story-modal-backdrop[hidden]{display:none}
+.story-modal{width:min(500px,100%);max-height:88vh;overflow:auto;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--navy)}
+.story-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.story-modal-head h3{margin:0;color:var(--gold);font-size:15px}
+.story-modal-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;padding:20px 0;font-size:16px}
+.story-modal-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.story-modal-note{font-size:11px;color:var(--muted);margin-top:10px}
+.story-compose{display:grid;gap:10px;margin-top:14px}
+.story-compose textarea,.story-compose select{width:100%;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+.story-compose textarea{min-height:105px;resize:vertical}
+.story-viewers{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.story-viewers ul{padding-left:18px;line-height:1.7}
+@media(max-width:650px){.stories-section{padding:11px}.story-tile{flex-basis:96px;min-height:108px}.story-modal-backdrop{padding:0;align-items:stretch}.story-modal{width:100%;max-height:100%;border-radius:0;border:0;padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 
@@ -813,6 +841,19 @@ button{font-family:inherit;cursor:pointer}
   <!-- MAIN FEED -->
   <main>
 
+    <section class="stories-section" id="storiesSection" aria-labelledby="storiesHeading">
+      <div class="stories-heading">
+        <h2 id="storiesHeading">Stories</h2>
+        <button class="story-create-button" id="createStoryButton" type="button">＋ Create Story</button>
+      </div>
+      <div class="story-list" id="storyList" aria-live="polite"><p class="story-empty">Loading stories…</p></div>
+    </section>
+    <div class="story-modal-backdrop" id="storyModalBackdrop" hidden>
+      <section class="story-modal" role="dialog" aria-modal="true" aria-labelledby="storyModalTitle">
+        <div class="story-modal-head"><h3 id="storyModalTitle">Story</h3><button class="post-modal-close" id="closeStoryModal" type="button" aria-label="Close">×</button></div>
+        <div id="storyModalBody"></div>
+      </section>
+    </div>
     <nav class="feed-categories" id="feedCategories" aria-label="Feed categories">
       <button class="feed-category active" type="button" data-category="all" aria-pressed="true">All</button>
       <button class="feed-category" type="button" data-category="video" aria-pressed="false">Videos</button>
@@ -2161,6 +2202,139 @@ if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPer
   startMotionNavigation();
 }
 if(!('DeviceMotionEvent' in window)) setMotionStatus('not supported');
+
+
+const storyCache = new Map();
+let activeStoryId = null;
+let showStoryArchive = false;
+
+function storyAuthorName(story){
+  return story.profiles?.display_name || story.profiles?.username || 'AREWAVERSE member';
+}
+
+async function loadStories(){
+  const list=document.getElementById('storyList');
+  if(!list)return;
+  let query=supabase.from('stories')
+    .select('id,author_id,story_type,content,visibility,created_at,expires_at,archived_at,profiles(display_name,username,avatar_url)')
+    .order('created_at',{ascending:false}).limit(100);
+  if(!showStoryArchive){
+    query=query.is('archived_at',null).gt('expires_at',new Date().toISOString());
+  }else{
+    query=query.eq('author_id',currentUserId).not('archived_at','is',null);
+  }
+  const {data,error}=await query;
+  if(error){
+    console.warn('Stories unavailable:',error);
+    list.innerHTML='<p class="story-empty">Stories are unavailable until the Feed migration is applied to the development database.</p>';
+    return;
+  }
+  storyCache.clear();
+  (data||[]).forEach(story=>storyCache.set(story.id,story));
+  const stories=data||[];
+  const archiveButton='<button class="story-small-button" id="toggleStoryArchive" type="button">'+(showStoryArchive?'Active stories':'My archive')+'</button>';
+  if(!stories.length){
+    list.innerHTML='<p class="story-empty">'+(showStoryArchive?'Your archive is empty.':'No active stories yet. Be the first to share one.')+'</p>'+archiveButton;
+    return;
+  }
+  list.innerHTML=stories.map(story=>{
+    const name=storyAuthorName(story);
+    const initial=escapeText(name.trim().charAt(0).toUpperCase()||'A');
+    const isOwn=story.author_id===currentUserId;
+    const expiry=story.archived_at?'Archived':(story.expires_at?formatPostDate(story.expires_at)+' left':'');
+    return '<button class="story-tile '+(isOwn?'own':'')+'" type="button" data-open-story="'+escapeText(story.id)+'">'+
+      '<span class="story-avatar">'+initial+'</span>'+
+      '<span class="story-tile-name">'+escapeText(name)+'</span>'+
+      '<span class="story-tile-meta">'+(isOwn?'Your story · ':'')+escapeText(expiry)+'</span>'+
+      '</button>';
+  }).join('')+archiveButton;
+}
+
+function closeStoryModal(){
+  document.getElementById('storyModalBackdrop').hidden=true;
+  activeStoryId=null;
+}
+
+async function openStory(storyId){
+  const story=storyCache.get(storyId);
+  if(!story)return;
+  activeStoryId=storyId;
+  const own=story.author_id===currentUserId;
+  const body=document.getElementById('storyModalBody');
+  const title=document.getElementById('storyModalTitle');
+  title.textContent=storyAuthorName(story);
+  body.innerHTML='<div class="story-modal-content">'+escapeText(story.content||'')+'</div>'+
+    '<div class="story-modal-note">'+escapeText(story.visibility)+' · '+escapeText(formatPostDate(story.created_at))+' · Expires after 24 hours</div>'+
+    '<div class="story-modal-actions">'+
+    (!own&&!story.archived_at?'<button class="story-small-button" id="storyLikeButton" type="button">♡ React</button>':'')+
+    (own&&!story.archived_at?'<button class="story-small-button" id="archiveStoryButton" type="button">Archive story</button>':'')+
+    (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
+    '</div><div class="story-viewers" id="storyViewers" hidden></div>';
+  document.getElementById('storyModalBackdrop').hidden=false;
+  if(!own&&!story.archived_at){
+    const {error}=await supabase.from('story_views').upsert(
+      {story_id:story.id,viewer_id:currentUserId},
+      {onConflict:'story_id,viewer_id',ignoreDuplicates:true}
+    );
+    if(error)console.warn('Story view could not be recorded:',error);
+  }
+  const react=document.getElementById('storyLikeButton');
+  if(react)react.addEventListener('click',async()=>{
+    react.disabled=true;
+    const {error}=await supabase.from('story_reactions').insert({story_id:story.id,user_id:currentUserId,reaction_type:'like'});
+    if(error&&error.code==='23505'){
+      const removed=await supabase.from('story_reactions').delete().eq('story_id',story.id).eq('user_id',currentUserId);
+      if(removed.error)alert('Could not update your reaction. Please try again.');
+      else react.textContent='♡ React';
+    }else if(error){alert('Could not send reaction. Please try again.');}
+    else react.textContent='♥ Reacted';
+    react.disabled=false;
+  });
+  const archive=document.getElementById('archiveStoryButton');
+  if(archive)archive.addEventListener('click',async()=>{
+    archive.disabled=true;
+    const {error}=await supabase.from('stories').update({archived_at:new Date().toISOString()}).eq('id',story.id).eq('author_id',currentUserId);
+    if(error){alert('Could not archive this story. Please try again.');archive.disabled=false;return;}
+    closeStoryModal();await loadStories();
+  });
+  const viewers=document.getElementById('storyViewersButton');
+  if(viewers)viewers.addEventListener('click',async()=>{
+    const panel=document.getElementById('storyViewers');
+    panel.hidden=false;panel.textContent='Loading viewers…';
+    const {data,error}=await supabase.from('story_views')
+      .select('viewer_id,viewed_at,profiles(display_name,username)')
+      .eq('story_id',story.id).order('viewed_at',{ascending:false});
+    if(error){panel.textContent='Viewer list is unavailable.';return;}
+    panel.innerHTML=data?.length?'<strong>Viewed by</strong><ul>'+data.map(row=>'<li>'+escapeText(row.profiles?.display_name||row.profiles?.username||'Member')+' · '+escapeText(formatPostDate(row.viewed_at))+'</li>').join('')+'</ul>':'No views yet.';
+  });
+}
+
+document.getElementById('createStoryButton')?.addEventListener('click',async()=>{
+  const content=prompt('Write your text Story (maximum 5,000 characters):');
+  if(content===null)return;
+  if(!content.trim()){alert('A Story cannot be empty.');return;}
+  if(content.length>5000){alert('Story is too long. Maximum 5,000 characters.');return;}
+  const visibility=confirm('Press OK for a Public Story. Press Cancel for Members only.')?'public':'members';
+  const button=document.getElementById('createStoryButton');
+  button.disabled=true;
+  const {error}=await supabase.from('stories').insert({
+    story_type:'text',content:content.trim(),visibility,author_id:currentUserId
+  });
+  button.disabled=false;
+  if(error){console.error('Story create failed:',error);alert('Story could not be published. Check that the Feed migration is applied to the development database.');return;}
+  await loadStories();
+});
+
+document.getElementById('closeStoryModal')?.addEventListener('click',closeStoryModal);
+document.getElementById('storyModalBackdrop')?.addEventListener('click',event=>{
+  if(event.target.id==='storyModalBackdrop')closeStoryModal();
+});
+document.getElementById('storyList')?.addEventListener('click',event=>{
+  const archive=event.target.closest('#toggleStoryArchive');
+  if(archive){showStoryArchive=!showStoryArchive;loadStories();return;}
+  const tile=event.target.closest('[data-open-story]');
+  if(tile)openStory(tile.dataset.openStory);
+});
 
 loadDashboard();
 </script>
