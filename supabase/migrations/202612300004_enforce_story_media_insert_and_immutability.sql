@@ -47,6 +47,11 @@ begin
 
   return new;
 end;
-$$;
+$;
+
+drop trigger if exists arewaverse_guard_story_upload_status on public.stories;
+create trigger arewaverse_guard_story_upload_status
+before update on public.stories
+for each row execute function public.arewaverse_guard_story_upload_status();
 
 commit;
