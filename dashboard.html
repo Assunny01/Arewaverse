@@ -2491,6 +2491,7 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
   button.disabled=true;button.textContent='Publishing…';
   let uploadedPath=null;
   let storyId=null;
+  let storyPublished=false;
   try{
     storyId=crypto.randomUUID();
     let mediaPath=null;
@@ -2515,19 +2516,24 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
       if(finalized!==true)throw new Error('Story media could not be finalized.');
       uploadedPath=null;
     }
+    storyPublished=true;
     closeStoryCreate();
     await loadStories();
   }catch(error){
-    console.error('Story publish failed:',error);
-    if(uploadedPath){
-      const {error:cleanupError}=await supabase.storage.from('story-media').remove([uploadedPath]);
-      if(cleanupError)console.error('Pending Story media cleanup failed; scheduled cleanup will retry:',cleanupError);
+    console.error(storyPublished?'Story published, but the Feed could not refresh:':'Story publish failed:',error);
+    if(!storyPublished){
+      if(uploadedPath){
+        const {error:cleanupError}=await supabase.storage.from('story-media').remove([uploadedPath]);
+        if(cleanupError)console.error('Pending Story media cleanup failed; scheduled cleanup will retry:',cleanupError);
+      }
+      if(storyId){
+        const {error:rowCleanupError}=await supabase.from('stories').delete().eq('id',storyId).eq('upload_status','pending');
+        if(rowCleanupError)console.error('Pending Story row cleanup failed; scheduled cleanup will retry:',rowCleanupError);
+      }
+      alert('Story could not be published. Check your connection and confirm the development Storage migration is applied.');
+    }else{
+      alert('Your Story was published, but the Feed could not refresh. Reopen the Feed to see it.');
     }
-    if(storyId){
-      const {error:rowCleanupError}=await supabase.from('stories').delete().eq('id',storyId).eq('upload_status','pending');
-      if(rowCleanupError)console.error('Pending Story row cleanup failed; scheduled cleanup will retry:',rowCleanupError);
-    }
-    alert('Story could not be published. Check your connection and confirm the development Storage migration is applied.');
   }finally{
     button.disabled=false;button.textContent='Publish Story';
   }
