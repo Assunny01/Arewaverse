@@ -1120,18 +1120,48 @@ function setFeedCategory(category, shouldLoad = true){
   if(shouldLoad) loadFeed();
 }
 
+const FEED_PAGE_SIZE = 30;
 let feedLoadSequence = 0;
+let feedCursor = null;
+let feedHasMore = true;
+let feedLoadingMore = false;
 
-async function loadFeed(){
+function renderFeedPagination(feed){
+  const existing = feed.querySelector('.feed-pagination');
+  if(existing) existing.remove();
+  if(!feedHasMore){
+    if(feed.querySelector('[data-post-id]')){
+      feed.insertAdjacentHTML('beforeend','<div class="feed-pagination"><p class="feed-pagination-note">You are all caught up.</p></div>');
+    }
+    return;
+  }
+  feed.insertAdjacentHTML('beforeend',`<div class="feed-pagination">
+    <button type="button" id="loadMorePosts" class="feed-load-more" ${feedLoadingMore?'disabled':''}>${feedLoadingMore?'Loading...':'Load more posts'}</button>
+  </div>`);
+}
+
+async function loadFeed(append = false){
+  if(append && (feedLoadingMore || !feedHasMore)) return;
   const requestId = ++feedLoadSequence;
   const requestedCategory = activeFeedCategory;
   const feed = document.getElementById('feedPosts');
   if(requestedCategory === 'video' || requestedCategory === 'photo'){
+    feedCursor = null;
+    feedHasMore = false;
+    feedLoadingMore = false;
     const label = requestedCategory === 'video' ? 'Video' : 'Photo';
     feed.innerHTML = '<div class="media-coming-soon"><strong>'+label+' sharing is coming soon</strong>We are preparing media publishing and secure uploads for a later development stage. Text posts, articles and projects are available now.</div>';
     return;
   }
-  feed.innerHTML = '<p class="feed-notice">Loading contributions...</p>';
+  if(!append){
+    feedCursor = null;
+    feedHasMore = true;
+    feedLoadingMore = false;
+    feed.innerHTML = '<p class="feed-notice">Loading contributions...</p>';
+  }else{
+    feedLoadingMore = true;
+    renderFeedPagination(feed);
+  }
 
   let query = supabase
     .from('posts')
@@ -1143,27 +1173,49 @@ async function loadFeed(){
   if(requestedCategory === 'article' || requestedCategory === 'project'){
     query = query.eq('post_type',requestedCategory);
   }
+  if(append && feedCursor){
+    const timestamp = feedCursor.created_at;
+    query = query.or(`created_at.lt.${timestamp},and(created_at.eq.${timestamp},id.lt.${feedCursor.id})`);
+  }
 
-  const {data:posts,error} = await query
-  .order('created_at',{ascending:false})
-  .limit(30);
-
+  const {data:pageRows,error} = await query
+    .order('created_at',{ascending:false})
+    .order('id',{ascending:false})
+    .limit(FEED_PAGE_SIZE + 1);
 
   if(requestId !== feedLoadSequence) return;
   if(error){
     console.error('Feed loading failed:',error);
-    feed.innerHTML = '<p class="feed-notice">We could not load the feed right now. Please refresh and try again.</p>';
+    feedLoadingMore = false;
+    if(!append) feed.innerHTML = '<p class="feed-notice">We could not load the feed right now. Please refresh and try again.</p>';
+    else{
+      const note=feed.querySelector('.feed-pagination-note');
+      if(note) note.textContent='Could not load more posts. Please try again.';
+      renderFeedPagination(feed);
+    }
     return;
   }
 
-  if(!posts || posts.length === 0){
-    feed.innerHTML = `<div class="empty-feed" id="feedEmpty">
-      <div class="empty-icon">✧</div>
-      <h3>Welcome to your world.</h3>
-      <p>This is the heart of AREWAVERSE. Be the first to share a useful idea, story or project.</p>
-    </div>`;
+  const hasExtraRow = (pageRows || []).length > FEED_PAGE_SIZE;
+  const posts = (pageRows || []).slice(0,FEED_PAGE_SIZE);
+  feedHasMore = hasExtraRow;
+  feedLoadingMore = false;
+
+  if(posts.length === 0){
+    if(!append){
+      feed.innerHTML = `<div class="empty-feed" id="feedEmpty">
+        <div class="empty-icon">✧</div>
+        <h3>Welcome to your world.</h3>
+        <p>This is the heart of AREWAVERSE. Be the first to share a useful idea, story or project.</p>
+      </div>`;
+    }else{
+      renderFeedPagination(feed);
+    }
     return;
   }
+
+  const lastPost = posts[posts.length - 1];
+  feedCursor = {created_at:lastPost.created_at,id:lastPost.id};
 
   const postIds = posts.map(post => post.id);
   const [{data:reactionRows,error:reactionError},{data:commentRows,error:commentError}] = await Promise.all([
@@ -1177,7 +1229,7 @@ async function loadFeed(){
   if(requestId !== feedLoadSequence) return;
   const reactions = reactionRows || [];
   const comments = commentRows || [];
-  feed.innerHTML = posts.map(post => {
+  const postMarkup = posts.map(post => {
     const profile = post.profiles || {};
     const author = profile.display_name || profile.username || 'AREWAVERSE member';
     const initial = escapeText(author.trim().charAt(0).toUpperCase() || 'A');
@@ -1222,6 +1274,9 @@ async function loadFeed(){
       </section>
     </article>`;
   }).join('');
+  if(append) feed.insertAdjacentHTML('beforeend',postMarkup);
+  else feed.innerHTML = postMarkup;
+  renderFeedPagination(feed);
 }
 
 async function saveComposerPost(status){
@@ -1345,6 +1400,11 @@ document.getElementById('feedCategories').addEventListener('click',event=>{
 
 
 document.getElementById('feedPosts').addEventListener('click',async event=>{
+  const loadMoreButton = event.target.closest('#loadMorePosts');
+  if(loadMoreButton){
+    await loadFeed(true);
+    return;
+  }
   const button = event.target.closest('[data-action]');
   if(!button) return;
   const action = button.dataset.action;
