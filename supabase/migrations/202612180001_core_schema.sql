@@ -189,8 +189,13 @@ with check (author_id = auth.uid());
 -- Least-privilege API grants. Profile UPDATE is explicitly granted here:
 -- Production currently has an UPDATE policy but no table UPDATE grant.
 grant usage on schema public to anon, authenticated;
-grant select on public.profiles to anon;
-grant select, insert, update on public.profiles to authenticated;
+revoke all on public.profiles from anon;
+revoke update on public.profiles from authenticated;
+grant select (id, username, display_name, avatar_url, bio, member_number)
+  on public.profiles to anon;
+grant select, insert on public.profiles to authenticated;
+grant update (username, display_name, bio, avatar_url, visibility)
+  on public.profiles to authenticated;
 grant select on public.posts to anon;
 grant select, insert, update on public.posts to authenticated;
 
