@@ -1439,7 +1439,9 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
     return;
   }
   if(action === 'share'){
-    const shareUrl = window.location.origin + window.location.pathname + '#post-' + encodeURIComponent(postId);
+    const publicFeedUrl = new URL('index.html', window.location.href);
+    publicFeedUrl.hash = 'post-' + encodeURIComponent(postId);
+    const shareUrl = publicFeedUrl.toString();
     try{
       if(navigator.share) await navigator.share({title:'AREWAVERSE post',url:shareUrl});
       else if(navigator.clipboard){await navigator.clipboard.writeText(shareUrl);button.textContent='Link copied';}
@@ -1528,15 +1530,25 @@ document.getElementById('feedPosts').addEventListener('submit',async event=>{
   const content = input.value.trim();
   if(!content) return;
   submit.disabled = true;
-  const {data:{user}} = await supabase.auth.getUser();
-  if(!user){window.location.href='login.html';return;}
-  const {error} = await supabase.from('post_comments').insert({
-    post_id:card.dataset.postId,author_id:user.id,content
-  });
-  if(error){console.error('Comment failed:',error);submit.disabled=false;return;}
-  await loadFeed();
-  const updatedCard = document.querySelector('[data-post-id="'+CSS.escape(card.dataset.postId)+'"]');
-  if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
+  try{
+    const {data,error:authError} = await supabase.auth.getUser();
+    if(authError) throw authError;
+    const user = data?.user;
+    if(!user){window.location.href='login.html';return;}
+    const {error} = await supabase.from('post_comments').insert({
+      post_id:card.dataset.postId,author_id:user.id,content
+    });
+    if(error) throw error;
+    input.value = '';
+    await loadFeed();
+    const updatedCard = document.querySelector('[data-post-id="'+CSS.escape(card.dataset.postId)+'"]');
+    if(updatedCard){updatedCard.querySelector('.post-comments').hidden=false;}
+  }catch(error){
+    console.error('Comment failed:',error);
+    window.alert(error.message || 'Comment could not be sent. Your text is still available; please try again.');
+  }finally{
+    if(submit.isConnected) submit.disabled = false;
+  }
 });
 
 function openPostComposer(){
