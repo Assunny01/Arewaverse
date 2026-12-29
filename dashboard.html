@@ -2426,11 +2426,23 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
 });
 
 document.addEventListener('keydown',event=>{
+  const storyBackdrop=document.getElementById('storyModalBackdrop');
+  const createBackdrop=document.getElementById('storyCreateBackdrop');
+  const activeBackdrop=!storyBackdrop.hidden?storyBackdrop:(!createBackdrop.hidden?createBackdrop:null);
   if(event.key==='Escape'){
-    const storyOpen=!document.getElementById('storyModalBackdrop').hidden;
-    const composerOpen=!document.getElementById('storyCreateBackdrop').hidden;
-    if(storyOpen){event.preventDefault();closeStoryModal();}
-    else if(composerOpen){event.preventDefault();closeStoryCreate();}
+    if(!activeBackdrop)return;
+    event.preventDefault();
+    if(activeBackdrop===storyBackdrop)closeStoryModal();
+    else closeStoryCreate();
+    return;
+  }
+  if(event.key==='Tab'&&activeBackdrop){
+    const dialog=activeBackdrop.querySelector('[role="dialog"]');
+    const focusable=[...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(el=>!el.hidden);
+    if(!focusable.length){event.preventDefault();dialog.focus();return;}
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){event.preventDefault();first.focus();}
   }
 });
 document.getElementById('closeStoryModal')?.addEventListener('click',closeStoryModal);
