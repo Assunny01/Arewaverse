@@ -44,7 +44,7 @@ Deno.serve(async (request: Request) => {
   const { data: expired, error: queryError } = await admin
     .from("stories")
     .select("id, media_path")
-    .or(`archived_at.not.is.null,expires_at.lte.${cutoff}`)
+    .or(`archived_at.not.is.null,expires_at.lte.${cutoff},and(upload_status.eq.pending,created_at.lte.${new Date(Date.now()-60*60*1000).toISOString()})`)
     .order("expires_at", { ascending: true })
     .limit(100);
 
