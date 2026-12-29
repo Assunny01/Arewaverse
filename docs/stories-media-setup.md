@@ -64,6 +64,7 @@ control.
 4. Add GitHub repository Actions secrets:
    - `STORY_CLEANUP_URL`: `https://<project-ref>.supabase.co/functions/v1/story-media-cleanup`
    - `STORY_CLEANUP_SECRET`: same random secret as the Edge Function.
+   - `STORY_CLEANUP_ANON_KEY`: the project's public anon/publishable key, used only to pass the Edge Function gateway JWT check. Never use the service-role key here.
 5. Run the workflow manually once and inspect its response/logs before relying on
    the hourly schedule.
 
