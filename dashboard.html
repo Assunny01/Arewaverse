@@ -2221,7 +2221,8 @@ async function loadStories(){
   if(!showStoryArchive){
     query=query.is('archived_at',null).gt('expires_at',new Date().toISOString());
   }else{
-    query=query.eq('author_id',currentUserId).not('archived_at','is',null);
+    query=query.eq('author_id',currentUserId)
+      .or('archived_at.not.is.null,expires_at.lte.'+new Date().toISOString());
   }
   const {data,error}=await query;
   if(error){
@@ -2241,7 +2242,8 @@ async function loadStories(){
     const name=storyAuthorName(story);
     const initial=escapeText(name.trim().charAt(0).toUpperCase()||'A');
     const isOwn=story.author_id===currentUserId;
-    const expiry=story.archived_at?'Archived':(story.expires_at?formatPostDate(story.expires_at)+' left':'');
+    const remainingMs=new Date(story.expires_at).getTime()-Date.now();
+    const expiry=story.archived_at?'Archived':(remainingMs<=0?'Expired':remainingMs<3600000?Math.max(1,Math.ceil(remainingMs/60000))+'m left':remainingMs<86400000?Math.ceil(remainingMs/3600000)+'h left':'Active');
     return '<button class="story-tile '+(isOwn?'own':'')+'" type="button" data-open-story="'+escapeText(story.id)+'">'+
       '<span class="story-avatar">'+initial+'</span>'+
       '<span class="story-tile-name">'+escapeText(name)+'</span>'+
