@@ -2316,6 +2316,8 @@ async function loadStories(){
       '<span class="story-tile-meta">'+escapeText(expiry)+'</span>'+
       '</button>';
   }).join('');
+  const createTile=list.querySelector('#createStoryButton');
+  if(createTile)createTile.addEventListener('click',openStoryComposer);
 }
 function closeStoryModal(){
   document.getElementById('storyModalBackdrop').hidden=true;
@@ -2543,7 +2545,6 @@ document.getElementById('storyModalBackdrop')?.addEventListener('click',event=>{
   if(event.target.id==='storyModalBackdrop')closeStoryModal();
 });
 document.getElementById('storyList')?.addEventListener('click',event=>{
-  if(event.target.closest('#createStoryButton')){openStoryComposer();return;}
   const tile=event.target.closest('[data-open-story]');
   if(tile)openStory(tile.dataset.openStory);
 });
