@@ -764,8 +764,11 @@ button{font-family:inherit;cursor:pointer}
 .story-modal-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
 .story-modal-note{font-size:11px;color:var(--muted);margin-top:10px}
 .story-compose{display:grid;gap:10px;margin-top:14px}
-.story-compose textarea,.story-compose select{width:100%;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+.story-compose textarea,.story-compose select,.story-compose input[type="file"]{width:100%;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
 .story-compose textarea{min-height:105px;resize:vertical}
+.story-compose input[type="file"]{font-size:12px}
+.story-media-view{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#000}
+.story-media-view audio{width:100%}
 .story-viewers{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .story-viewers ul{padding-left:18px;line-height:1.7}
 @media(max-width:650px){.stories-section{padding:11px}.story-list{gap:11px}.story-add-tile,.story-tile{flex-basis:64px;width:64px}.story-avatar{width:56px;height:56px;flex-basis:56px}.story-modal-backdrop{padding:0;align-items:stretch}.story-modal{width:100%;max-height:100%;border-radius:0;border:0;padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}}
@@ -854,12 +857,26 @@ button{font-family:inherit;cursor:pointer}
       <section class="story-modal" role="dialog" aria-modal="true" aria-labelledby="storyCreateTitle">
         <div class="story-modal-head"><h3 id="storyCreateTitle">Create a Story</h3><button class="post-modal-close" id="closeStoryCreate" type="button" aria-label="Close">×</button></div>
         <form class="story-compose" id="storyCreateForm">
-          <label for="storyCreateContent">Your Story</label>
-          <textarea id="storyCreateContent" maxlength="5000" required placeholder="Share a moment, thought or update…"></textarea>
+          <label for="storyCreateType">Story type</label>
+          <select id="storyCreateType">
+            <option value="text">Text</option>
+            <option value="image">Photo</option>
+            <option value="video">Video</option>
+            <option value="music">Music</option>
+          </select>
+          <div id="storyTextFields">
+            <label for="storyCreateContent">Your Story</label>
+            <textarea id="storyCreateContent" maxlength="5000" placeholder="Share a moment, thought or update…"></textarea>
+          </div>
+          <div id="storyMediaFields" hidden>
+            <label for="storyMediaFile" id="storyMediaLabel">Choose media</label>
+            <input id="storyMediaFile" type="file" accept="image/jpeg,image/png,image/webp" />
+            <p class="story-modal-note" id="storyMediaHint">Photo: maximum 5 MB.</p>
+          </div>
           <label for="storyCreateVisibility">Who can see it?</label>
           <select id="storyCreateVisibility"><option value="public">Public — everyone</option><option value="members">Members — signed-in members</option></select>
           <div class="story-modal-actions"><button class="story-small-button" id="cancelStoryCreate" type="button">Cancel</button><button class="story-create-button" id="publishStoryButton" type="submit">Publish Story</button></div>
-          <p class="story-modal-note">Your Story expires automatically after 24 hours. You can archive it earlier.</p>
+          <p class="story-modal-note">Your Story expires automatically after 24 hours. It is permanently deleted after expiry.</p>
         </form>
       </section>
     </div>
@@ -2228,27 +2245,52 @@ if(!('DeviceMotionEvent' in window)) setMotionStatus('not supported');
 
 const storyCache = new Map();
 let activeStoryId = null;
-let showStoryArchive = false;
 let storyModalReturnFocus = null;
 let storyCreateReturnFocus = null;
 
+const STORY_MEDIA_RULES = {
+  image: { maxBytes: 5 * 1024 * 1024, accept: 'image/jpeg,image/png,image/webp', label: 'Photo', hint: 'JPG, PNG or WebP · Maximum 5 MB.' },
+  video: { maxBytes: 50 * 1024 * 1024, accept: 'video/mp4,video/webm', label: 'Video', hint: 'MP4 or WebM · Maximum 50 MB.' },
+  music: { maxBytes: 10 * 1024 * 1024, accept: 'audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav', label: 'Music', hint: 'MP3, M4A, AAC, OGG or WAV · Maximum 10 MB.' }
+};
+const STORY_MIME_TYPES = {
+  image: ['image/jpeg','image/png','image/webp'],
+  video: ['video/mp4','video/webm'],
+  music: ['audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/wav']
+};
 function storyAuthorName(story){
   return story.profiles?.display_name || story.profiles?.username || 'AREWAVERSE member';
 }
-
+function storyMediaTypeChanged(){
+  const type=document.getElementById('storyCreateType').value;
+  const textFields=document.getElementById('storyTextFields');
+  const mediaFields=document.getElementById('storyMediaFields');
+  const content=document.getElementById('storyCreateContent');
+  const file=document.getElementById('storyMediaFile');
+  const label=document.getElementById('storyMediaLabel');
+  const hint=document.getElementById('storyMediaHint');
+  const isText=type==='text';
+  textFields.hidden=!isText;
+  mediaFields.hidden=isText;
+  content.required=isText;
+  file.required=!isText;
+  if(!isText){
+    const rule=STORY_MEDIA_RULES[type];
+    label.textContent='Choose '+rule.label.toLowerCase();
+    hint.textContent=rule.hint;
+    file.accept=rule.accept;
+  }else{
+    file.value='';
+  }
+}
 async function loadStories(){
   const list=document.getElementById('storyList');
   if(!list)return;
-  let query=supabase.from('stories')
-    .select('id,author_id,story_type,content,visibility,created_at,expires_at,archived_at,profiles(display_name,username,avatar_url)')
+  const {data,error}=await supabase.from('stories')
+    .select('id,author_id,story_type,content,media_path,visibility,created_at,expires_at,profiles(display_name,username,avatar_url)')
+    .is('archived_at',null)
+    .gt('expires_at',new Date().toISOString())
     .order('created_at',{ascending:false}).limit(100);
-  if(!showStoryArchive){
-    query=query.is('archived_at',null).gt('expires_at',new Date().toISOString());
-  }else{
-    query=query.eq('author_id',currentUserId)
-      .or('archived_at.not.is.null,expires_at.lte.'+new Date().toISOString());
-  }
-  const {data,error}=await query;
   if(error){
     console.warn('Stories unavailable:',error);
     list.innerHTML='<p class="story-empty">Stories are unavailable until the Feed migration is applied to the development database.</p>';
@@ -2257,10 +2299,9 @@ async function loadStories(){
   storyCache.clear();
   (data||[]).forEach(story=>storyCache.set(story.id,story));
   const stories=data||[];
-  const addStoryTile=showStoryArchive?'':'<button class="story-add-tile" id="createStoryButton" type="button" aria-label="Create a Story"><span class="story-avatar story-add-avatar" aria-hidden="true">＋</span><span class="story-tile-name">Your story</span></button>';
-  const archiveButton='<button class="story-small-button story-archive-action" id="toggleStoryArchive" type="button">'+(showStoryArchive?'Active stories':'My archive')+'</button>';
+  const addStoryTile='<button class="story-add-tile" id="createStoryButton" type="button" aria-label="Create a Story"><span class="story-avatar story-add-avatar" aria-hidden="true">＋</span><span class="story-tile-name">Your story</span></button>';
   if(!stories.length){
-    list.innerHTML=addStoryTile+'<p class="story-empty">'+(showStoryArchive?'Your archive is empty.':'No stories yet.')+'</p>'+archiveButton;
+    list.innerHTML=addStoryTile+'<p class="story-empty">No stories yet.</p>';
     return;
   }
   list.innerHTML=addStoryTile+stories.map(story=>{
@@ -2268,15 +2309,14 @@ async function loadStories(){
     const initial=escapeText(name.trim().charAt(0).toUpperCase()||'A');
     const isOwn=story.author_id===currentUserId;
     const remainingMs=new Date(story.expires_at).getTime()-Date.now();
-    const expiry=story.archived_at?'Archived':(remainingMs<=0?'Expired':remainingMs<3600000?Math.max(1,Math.ceil(remainingMs/60000))+'m left':remainingMs<86400000?Math.ceil(remainingMs/3600000)+'h left':'Active');
+    const expiry=remainingMs<=0?'Expired':remainingMs<3600000?Math.max(1,Math.ceil(remainingMs/60000))+'m left':remainingMs<86400000?Math.ceil(remainingMs/3600000)+'h left':'Active';
     return '<button class="story-tile '+(isOwn?'own':'')+'" type="button" data-open-story="'+escapeText(story.id)+'">'+
       '<span class="story-avatar">'+(typeof story.profiles?.avatar_url==='string' && /^https:\/\//i.test(story.profiles.avatar_url) ? '<img src="'+escapeText(story.profiles.avatar_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : initial)+'</span>'+
       '<span class="story-tile-name">'+escapeText(name)+'</span>'+
       '<span class="story-tile-meta">'+escapeText(expiry)+'</span>'+
       '</button>';
-  }).join('')+archiveButton;
+  }).join('');
 }
-
 function closeStoryModal(){
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
@@ -2284,31 +2324,50 @@ function closeStoryModal(){
   storyModalReturnFocus=null;
   if(returnTarget?.isConnected)returnTarget.focus();
 }
-
 async function openStory(storyId){
   const story=storyCache.get(storyId);
   if(!story)return;
-  if(story.author_id!==currentUserId && (story.archived_at || new Date(story.expires_at).getTime()<=Date.now())){
-    await loadStories();
-    return;
+  if(new Date(story.expires_at).getTime()<=Date.now()){
+    await loadStories();return;
   }
   storyModalReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   activeStoryId=storyId;
-  const own=story.author_id===currentUserId;
   const body=document.getElementById('storyModalBody');
   const title=document.getElementById('storyModalTitle');
+  const own=story.author_id===currentUserId;
   title.textContent=storyAuthorName(story);
-  const storyBody=story.story_type==='text'?escapeText(story.content||''):'This Story format is not available yet.';
-  body.innerHTML='<div class="story-modal-content">'+storyBody+'</div>'+
+  body.innerHTML='<div class="story-modal-content" id="storyMediaContent">Loading Story…</div>'+
     '<div class="story-modal-note">'+escapeText(story.visibility)+' · '+escapeText(formatPostDate(story.created_at))+' · Expires after 24 hours</div>'+
     '<div class="story-modal-actions">'+
-    (!own&&!story.archived_at?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
-    (own&&!story.archived_at?'<button class="story-small-button" id="archiveStoryButton" type="button">Archive story</button>':'')+
+    (!own?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
     '</div><div class="story-viewers" id="storyViewers" hidden></div>';
   document.getElementById('storyModalBackdrop').hidden=false;
   document.getElementById('closeStoryModal')?.focus();
-  if(!own&&!story.archived_at){
+
+  const mediaContainer=document.getElementById('storyMediaContent');
+  if(story.story_type==='text'){
+    mediaContainer.textContent=story.content||'';
+  }else if(story.media_path){
+    const {data:signed,error:signedError}=await supabase.storage.from('story-media').createSignedUrl(story.media_path,300);
+    if(signedError||!signed?.signedUrl){
+      mediaContainer.textContent='This Story media is unavailable or you do not have permission to view it.';
+      if(signedError)console.warn('Story media URL unavailable:',signedError);
+    }else{
+      const safeUrl=escapeText(signed.signedUrl);
+      if(story.story_type==='image'){
+        mediaContainer.innerHTML='<img class="story-media-view" src="'+safeUrl+'" alt="Story photo">';
+      }else if(story.story_type==='video'){
+        mediaContainer.innerHTML='<video class="story-media-view" controls playsinline preload="metadata" src="'+safeUrl+'"></video>';
+      }else if(story.story_type==='music'){
+        mediaContainer.innerHTML='<audio class="story-media-view" controls preload="metadata" src="'+safeUrl+'"></audio>';
+      }
+    }
+  }else{
+    mediaContainer.textContent='This Story has no media attached.';
+  }
+
+  if(!own){
     const {error}=await supabase.from('story_views').upsert(
       {story_id:story.id,viewer_id:currentUserId},
       {onConflict:'story_id,viewer_id',ignoreDuplicates:true}
@@ -2377,15 +2436,6 @@ async function openStory(storyId){
       react.addEventListener(type,()=>window.clearTimeout(storyHoldTimer)));
     react.addEventListener('contextmenu',event=>event.preventDefault());
   }
-  const archive=document.getElementById('archiveStoryButton');
-  if(archive)archive.addEventListener('click',async()=>{
-    archive.disabled=true;
-    try{
-      const {error}=await supabase.from('stories').update({archived_at:new Date().toISOString()}).eq('id',story.id).eq('author_id',currentUserId);
-      if(error)throw error;
-      closeStoryModal();await loadStories();
-    }catch(error){console.error('Story archive failed:',error);alert('Could not archive this story. Please try again.');archive.disabled=false;}
-  });
   const viewers=document.getElementById('storyViewersButton');
   if(viewers)viewers.addEventListener('click',async()=>{
     const panel=document.getElementById('storyViewers');
@@ -2397,19 +2447,20 @@ async function openStory(storyId){
     panel.innerHTML=data?.length?'<strong>Viewed by</strong><ul>'+data.map(row=>'<li>'+escapeText(row.profiles?.display_name||row.profiles?.username||'Member')+' · '+escapeText(formatPostDate(row.viewed_at))+'</li>').join('')+'</ul>':'No views yet.';
   });
 }
-
 function closeStoryCreate(){
   document.getElementById('storyCreateBackdrop').hidden=true;
   document.getElementById('storyCreateForm').reset();
+  storyMediaTypeChanged();
   const returnTarget=storyCreateReturnFocus;
   storyCreateReturnFocus=null;
   if(returnTarget?.isConnected)returnTarget.focus();
 }
-
+document.getElementById('storyCreateType')?.addEventListener('change',storyMediaTypeChanged);
 document.getElementById('createStoryButton')?.addEventListener('click',()=>{
   storyCreateReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   document.getElementById('storyCreateBackdrop').hidden=false;
-  document.getElementById('storyCreateContent').focus();
+  storyMediaTypeChanged();
+  document.getElementById('storyCreateType').focus();
 });
 document.getElementById('closeStoryCreate')?.addEventListener('click',closeStoryCreate);
 document.getElementById('cancelStoryCreate')?.addEventListener('click',closeStoryCreate);
@@ -2418,21 +2469,53 @@ document.getElementById('storyCreateBackdrop')?.addEventListener('click',event=>
 });
 document.getElementById('storyCreateForm')?.addEventListener('submit',async event=>{
   event.preventDefault();
+  const type=document.getElementById('storyCreateType').value;
   const content=document.getElementById('storyCreateContent').value.trim();
   const visibility=document.getElementById('storyCreateVisibility').value;
-  if(!content){alert('A Story cannot be empty.');return;}
+  const file=document.getElementById('storyMediaFile').files?.[0]||null;
+  if(type==='text'&&!content){alert('A Story cannot be empty.');return;}
+  if(type!=='text'){
+    const rule=STORY_MEDIA_RULES[type];
+    if(!file){alert('Choose a '+rule.label.toLowerCase()+' file first.');return;}
+    if(!STORY_MIME_TYPES[type].includes(file.type)){
+      alert('This file format is not supported for '+rule.label.toLowerCase()+'.');return;
+    }
+    if(file.size>rule.maxBytes){
+      alert(rule.label+' exceeds the '+(rule.maxBytes/1024/1024)+' MB limit.');return;
+    }
+  }
   const button=document.getElementById('publishStoryButton');
   button.disabled=true;button.textContent='Publishing…';
+  let uploadedPath=null;
   try{
-    const {error}=await supabase.from('stories').insert({
-      story_type:'text',content,visibility,author_id:currentUserId
+    const storyId=crypto.randomUUID();
+    let mediaPath=null;
+    if(type!=='text'){
+      const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+      mediaPath=currentUserId+'/'+storyId+'/'+crypto.randomUUID()+'.'+extension;
+      const {error:uploadError}=await supabase.storage.from('story-media').upload(mediaPath,file,{
+        cacheControl:'3600',upsert:false,contentType:file.type
+      });
+      if(uploadError)throw uploadError;
+      uploadedPath=mediaPath;
+    }
+    const {error:insertError}=await supabase.from('stories').insert({
+      id:storyId,story_type:type,content:type==='text'?content:null,
+      media_path:mediaPath,visibility,author_id:currentUserId
     });
-    if(error)throw error;
-    closeStoryCreate();await loadStories();
+    if(insertError)throw insertError;
+    closeStoryCreate();
+    await loadStories();
   }catch(error){
-    console.error('Story create failed:',error);
-    alert('Story could not be published. Check that the Feed migration is applied to the development database.');
-  }finally{button.disabled=false;button.textContent='Publish Story';}
+    console.error('Story publish failed:',error);
+    if(uploadedPath){
+      const {error:cleanupError}=await supabase.storage.from('story-media').remove([uploadedPath]);
+      if(cleanupError)console.error('Orphan Story upload cleanup failed:',cleanupError);
+    }
+    alert('Story could not be published. Check your connection and confirm the development Storage migration is applied.');
+  }finally{
+    button.disabled=false;button.textContent='Publish Story';
+  }
 });
 
 document.addEventListener('keydown',event=>{
