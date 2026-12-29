@@ -238,8 +238,16 @@ create or replace function public.arewaverse_protect_story_lifetime()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
+  if tg_op = 'INSERT' then
+    -- Do not trust client-supplied timestamps or author identity.
+    new.author_id := auth.uid();
+    new.created_at := now();
+    new.expires_at := new.created_at + interval '24 hours';
+    return new;
+  end if;
+
   if new.author_id is distinct from old.author_id then
     raise exception 'A story author cannot be changed';
   end if;
@@ -251,11 +259,11 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists arewaverse_protect_story_lifetime on public.stories;
 create trigger arewaverse_protect_story_lifetime
-before update of author_id, created_at, expires_at
+before insert or update
 on public.stories
 for each row execute function public.arewaverse_protect_story_lifetime();
 
