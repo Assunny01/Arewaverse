@@ -2490,8 +2490,9 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
   const button=document.getElementById('publishStoryButton');
   button.disabled=true;button.textContent='Publishing…';
   let uploadedPath=null;
+  let storyId=null;
   try{
-    const storyId=crypto.randomUUID();
+    storyId=crypto.randomUUID();
     let mediaPath=null;
     if(type!=='text'){
       const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
