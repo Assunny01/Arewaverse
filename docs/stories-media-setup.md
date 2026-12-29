@@ -1,7 +1,6 @@
 # AREWAVERSE Stories media — development setup
 
-This implementation is a development-branch draft. It has **not** been deployed,
-and no SQL has been run against Supabase.
+The schema, Stories tables, private Storage bucket, upload lifecycle, and Storage policies have now been applied to the separate `AREWAVERSE-DEV` Supabase project and verified. Production remains untouched. The cleanup Edge Function and scheduled workflow are not deployed or configured yet.
 
 ## Current MVP limits
 
@@ -53,7 +52,7 @@ repository's default branch and the required GitHub secrets are configured.
 
 ## One-time setup after explicit approval
 
-1. Confirm the correct Supabase project and apply migrations in timestamp order.
+1. Confirm the project is `AREWAVERSE-DEV` (`yiwtgqxyudfdtlsmwgcr`), not Production.
 2. Deploy the Edge Function:
    `supabase functions deploy story-media-cleanup`
 3. Set Edge Function secrets:
