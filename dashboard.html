@@ -1369,11 +1369,11 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
         contentNode.textContent = content;
         commentItem.querySelector('.comment-owner-menu').hidden = true;
       }else{
-        if(!window.confirm('Delete this comment? It will be hidden from the conversation.')) return;
-        const {data,error} = await supabase.from('post_comments').update({deleted_at:new Date().toISOString(),updated_at:new Date().toISOString()})
-          .eq('id',commentId).eq('author_id',user.id).is('deleted_at',null).select('id').maybeSingle();
+        if(!window.confirm('Permanently delete this comment and its replies? This cannot be undone.')) return;
+        const {data,error} = await supabase.from('post_comments').delete()
+          .eq('id',commentId).eq('author_id',user.id).select('id').maybeSingle();
         if(error) throw error;
-        if(!data) throw new Error('Comment could not be deleted. Refresh and try again.');
+        if(!data) throw new Error('Comment could not be permanently deleted. Check that the Feed migration has been applied to the development database, then refresh.');
         commentItem.remove();
       }
     }catch(error){
