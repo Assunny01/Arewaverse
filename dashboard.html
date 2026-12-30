@@ -1183,6 +1183,7 @@ const supabase = createClient(
 );
 
 function showAvatar(element, name, photoUrl){
+  if(!element)return;
   if(photoUrl){
     element.src = photoUrl;
     element.style.display = 'block';
@@ -1242,11 +1243,12 @@ async function loadDashboard(){
   document.getElementById('drawerUsername').textContent = '@' + username;
 
   await loadSavedDraft();
-  await loadFeed();
-  try{
-    await loadStories();
-  }catch(storyLoadError){
-    console.error('Stories failed to initialize:',storyLoadError);
+  const feedAndStories=await Promise.allSettled([loadFeed(),loadStories()]);
+  if(feedAndStories[0].status==='rejected'){
+    console.error('Feed failed to initialize:',feedAndStories[0].reason);
+  }
+  if(feedAndStories[1].status==='rejected'){
+    console.error('Stories failed to initialize:',feedAndStories[1].reason);
     const storyList=document.getElementById('storyList');
     if(storyList)storyList.innerHTML='<p class="story-empty">Stories could not load. Please refresh and try again.</p>';
   }
