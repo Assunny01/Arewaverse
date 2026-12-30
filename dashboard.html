@@ -1476,6 +1476,22 @@ async function loadFeed(append = false){
     if(likeError) console.warn('Comment likes could not load:',likeError);
     else commentLikes=likeRows||[];
   }
+  const {data:mediaRows,error:mediaError}=await supabase.from('post_media')
+    .select('id,post_id,storage_path,media_type,sort_order')
+    .in('post_id',postIds).eq('upload_status','ready').order('sort_order',{ascending:true});
+  if(mediaError)console.warn('Post media metadata could not load:',mediaError);
+  const mediaByPost={};
+  const availableMedia=mediaRows||[];
+  if(availableMedia.length){
+    const {data:signedRows,error:signedError}=await supabase.storage.from('story-media')
+      .createSignedUrls(availableMedia.map(item=>item.storage_path),300);
+    if(signedError)console.warn('Post media URLs could not be created:',signedError);
+    else (signedRows||[]).forEach((signed,index)=>{
+      if(!signed.signedUrl)return;
+      const item=availableMedia[index];
+      (mediaByPost[item.post_id] ||= []).push({...item,url:signed.signedUrl});
+    });
+  }
   const postMarkup = activities.map(activity => {
     const post = {
       id:activity.post_id,
@@ -1514,6 +1530,10 @@ async function loadFeed(append = false){
     const postReposts=reposts.filter(item=>item.post_id===post.id);
     const myRepost=postReposts.find(item=>item.user_id===currentUserId);
     const quoteMarkup=activityQuoteMarkup;
+    const postMediaMarkup=(mediaByPost[post.id]||[]).map(item=>item.media_type==='image'
+      ? '<img class="post-attachment-image" loading="lazy" src="'+escapeText(item.url)+'" alt="Post attachment">'
+      : '<video class="post-attachment-video" controls playsinline preload="metadata" src="'+escapeText(item.url)+'"></video>'
+    ).join('');
     const postCommentIds = new Set(postComments.map(item=>item.id));
     const renderComment = (comment,depth=0,visited=new Set()) => {
       if(visited.has(comment.id)) return '';
@@ -1555,7 +1575,8 @@ async function loadFeed(append = false){
         <span class="post-type">${escapeText(post.post_type || 'standard')}</span>
         ${post.author_id === currentUserId ? '<details class="post-menu"><summary aria-label="Post options" title="Post options">⋮</summary><div class="post-menu-panel"><button type="button" data-action="edit-post">Edit</button><button type="button" class="post-delete-action" data-action="delete-post">Delete</button></div></details>' : ''}
       </div>
-      <div class="post-content">${escapeText(post.content)}</div>
+      ${post.content ? '<div class="post-content">'+escapeText(post.content)+'</div>' : ''}
+      ${postMediaMarkup ? '<div class="post-attachments">'+postMediaMarkup+'</div>' : ''}
       ${post.location ? '<div class="post-location">⌖ '+escapeText(post.location)+'</div>' : ''}
       ${post.mood ? '<div class="post-mood">Feeling '+escapeText(post.mood)+'</div>' : ''}
       ${quoteMarkup}
@@ -1591,11 +1612,7 @@ async function saveComposerPost(status){
   const message=document.getElementById('composerReview').hidden?document.getElementById('composerMessage'):document.getElementById('reviewMessage');
   const content=contentInput.value.trim();
 
-  if(selectedPostMedia.length){
-    message.textContent='Media upload is not available yet. Remove selected media to save or publish a text-only post.';
-    return;
-  }
-  if(!content){message.textContent='Write something before saving or publishing.';contentInput.focus();return;}
+  if(!content&&!selectedPostMedia.length){message.textContent='Write something or attach a photo/video before saving or publishing.';contentInput.focus();return;}
   if(content.length>5000){message.textContent='Your post is too long. Please keep it under 5,000 characters.';return;}
 
   const activeButton=status==='draft'?draftButton:publishButton;
@@ -1611,7 +1628,7 @@ async function saveComposerPost(status){
     const payload={
       author_id:user.id,
       post_type:typeInput.value,
-      content,
+      content:content || '',
       visibility:visibilityInput.value,
       location:locationInput.value.trim()||null,
       mood:moodInput.value||null,
@@ -1625,6 +1642,10 @@ async function saveComposerPost(status){
       result=await supabase.from('posts').insert(payload).select('id').single();
     }
     if(result.error)throw result.error;
+    const postId=result.data.id;
+    if(selectedPostMedia.length){
+      await uploadPostMedia(postId,user.id);
+    }
 
     if(status==='draft'){
       activeDraftId=result.data.id;
@@ -1678,15 +1699,60 @@ function renderPostMediaPreview(targetId,allowRemove=true){
   });
 }
 function addPostMedia(files){
+  const message=document.getElementById('composerMessage');
   const incoming=[...files].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/'));
   if(!incoming.length)return;
+  for(const file of incoming){
+    const max=file.type.startsWith('image/')?5*1024*1024:50*1024*1024;
+    const allowed=file.type.startsWith('image/')
+      ? ['image/jpeg','image/png','image/webp']
+      : ['video/mp4','video/webm'];
+    if(!allowed.includes(file.type)){message.textContent='Unsupported media format: '+file.name;return;}
+    if(file.size>max){message.textContent=file.name+' exceeds the '+(max/1048576)+' MB limit.';return;}
+  }
   incoming.forEach(file=>{
     const duplicate=selectedPostMedia.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified);
-    if(!duplicate)selectedPostMedia.push({file,url:URL.createObjectURL(file)});
+    if(!duplicate&&selectedPostMedia.length<4)selectedPostMedia.push({file,url:URL.createObjectURL(file)});
   });
+  if(incoming.length+selectedPostMedia.length>4)message.textContent='A post can contain up to 4 media files.';
   renderPostMediaPreview('postMediaPreview');
   document.getElementById('postMediaWarning').hidden=false;
   document.getElementById('composerMessage').textContent=selectedPostMedia.length+' media item(s) selected for local preview. Upload is not available yet.';
+}
+async function uploadPostMedia(postId,userId){
+  const uploadedPaths=[];
+  const createdIds=[];
+  try{
+    for(let index=0;index<selectedPostMedia.length;index++){
+      const file=selectedPostMedia[index].file;
+      const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+      const path=userId+'/'+postId+'/'+crypto.randomUUID()+'.'+extension;
+      const mediaType=file.type.startsWith('image/')?'image':'video';
+      const {data:record,error:recordError}=await supabase.from('post_media').insert({
+        post_id:postId,author_id:userId,storage_path:path,media_type:mediaType,
+        mime_type:file.type,file_size:file.size,sort_order:index,upload_status:'pending'
+      }).select('id').single();
+      if(recordError)throw recordError;
+      createdIds.push(record.id);
+      const {error:uploadError}=await supabase.storage.from('story-media').upload(path,file,{
+        cacheControl:'3600',upsert:false,contentType:file.type
+      });
+      if(uploadError)throw uploadError;
+      uploadedPaths.push(path);
+      const {error:readyError}=await supabase.from('post_media').update({upload_status:'ready'}).eq('id',record.id).eq('author_id',userId);
+      if(readyError)throw readyError;
+    }
+  }catch(error){
+    if(uploadedPaths.length){
+      const {error:cleanupError}=await supabase.storage.from('story-media').remove(uploadedPaths);
+      if(cleanupError)console.error('Post media cleanup failed:',cleanupError);
+    }
+    if(createdIds.length){
+      const {error:rowCleanupError}=await supabase.from('post_media').delete().in('id',createdIds);
+      if(rowCleanupError)console.error('Post media record cleanup failed:',rowCleanupError);
+    }
+    throw error;
+  }
 }
 function removePostMedia(index){
   const removed=selectedPostMedia.splice(index,1)[0];
@@ -2598,10 +2664,6 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
   const visibility=document.getElementById('storyCreateVisibility').value;
   const file=document.getElementById('storyMediaFile').files?.[0]||null;
   if(type==='text'&&!content){alert('A Story cannot be empty.');return;}
-  if(type!=='text'){
-    alert('Photo, video and music Stories are temporarily unavailable until AREWAVERSE has a confirmed media-storage solution.');
-    return;
-  }
   if(type!=='text'){
     const rule=STORY_MEDIA_RULES[type];
     if(!file){alert('Choose a '+rule.label.toLowerCase()+' file first.');return;}
