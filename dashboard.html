@@ -772,6 +772,83 @@ button{font-family:inherit;cursor:pointer}
 .story-viewers{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .story-viewers ul{padding-left:18px;line-height:1.7}
 @media(max-width:650px){.stories-section{padding:11px}.story-list{gap:11px}.story-add-tile,.story-tile{flex-basis:64px;width:64px}.story-avatar{width:56px;height:56px;flex-basis:56px}.story-modal-backdrop{padding:0;align-items:stretch}.story-modal{width:100%;max-height:100%;border-radius:0;border:0;padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}}
+
+
+/* 2026 mobile-first header and floating navigation refresh */
+.topbar{
+  height:64px;position:sticky;top:0;z-index:75;gap:12px;padding:0 18px;
+  background:rgba(7,20,38,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(234,240,248,.07);
+}
+.topbar .brand{display:none}
+.topbar-spacer{flex:1}
+.topbar-search-wrap{position:relative;flex:0 1 420px}
+.topbar .search-box{display:block;width:100%;max-width:none;margin:0}
+.topbar .icon-button,.topbar .motion-menu-btn{
+  width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;padding:0;
+  border:1px solid rgba(234,240,248,.10);border-radius:50%;
+  background:rgba(16,35,59,.82);color:var(--white);
+}
+.topbar .icon-button svg,.topbar .motion-menu-btn svg{
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.topbar .motion-menu-btn{color:var(--gold)}
+.topbar .top-actions{display:flex;align-items:center;gap:10px}
+.topbar .small-avatar{width:36px;height:36px}
+.feed-categories{display:none!important}
+.mobile-nav{display:none}
+@media(max-width:650px){
+  .topbar{
+    height:58px;padding:0 13px;gap:9px;
+    background:rgba(7,20,38,.82);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+    border-bottom:1px solid rgba(234,240,248,.06);
+  }
+  .topbar .brand,.topbar .top-actions,.topbar .logout-button{display:none!important}
+  .topbar-spacer{flex:1}
+  .topbar-search-wrap{position:absolute;left:62px;right:112px;top:8px;z-index:2;pointer-events:none}
+  .topbar .search-box{
+    display:block;width:100%;padding:10px 14px;border-radius:20px;
+    opacity:0;visibility:hidden;transform:translateY(-5px);transition:opacity .18s ease,transform .18s ease,visibility .18s;
+    pointer-events:none;background:#10233B;
+  }
+  .topbar .search-box.is-open{
+    opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto;
+  }
+  .topbar .icon-button,.topbar .motion-menu-btn{width:40px;height:40px;flex-basis:40px}
+  .topbar .motion-menu-btn{margin-right:auto}
+  .topbar .small-avatar{display:none}
+  .mobile-nav{
+    display:flex;position:fixed;left:12px;right:12px;bottom:calc(9px + env(safe-area-inset-bottom));
+    z-index:70;justify-content:space-around;align-items:center;gap:2px;
+    min-height:66px;padding:7px 8px;
+    border:1px solid rgba(234,240,248,.14);border-radius:24px;
+    background:rgba(13,30,51,.78);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+    box-shadow:0 12px 36px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .mobile-nav a{
+    flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;padding:5px 2px;color:#9BAEC5;font-size:10px;font-weight:600;
+    transition:color .18s ease,transform .18s ease;
+  }
+  .mobile-nav a svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .mobile-nav a.active{color:var(--gold)}
+  .mobile-nav a.active svg{filter:drop-shadow(0 0 5px rgba(216,180,107,.22))}
+  .mobile-nav a:active{transform:scale(.94)}
+  .mobile-nav .nav-create{gap:2px}
+  .create-nav-icon{
+    width:38px;height:38px;display:grid;place-items:center;border-radius:14px;
+    color:#071426;background:linear-gradient(145deg,#E6C982,#C49B50);
+    box-shadow:0 4px 14px rgba(216,180,107,.22);
+  }
+  .create-nav-icon svg{width:22px;height:22px;stroke-width:2.2}
+  .mobile-nav .nav-create>span:last-child{font-size:9px}
+  .layout{margin:12px auto 105px;padding:0 10px}
+  .stories-section{margin-top:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .mobile-nav a,.topbar .search-box{transition:none}
+}
 </style>
 </head>
 
@@ -796,24 +873,22 @@ button{font-family:inherit;cursor:pointer}
   }, 4500);
 </script>
 
-<header class="topbar">
-  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open AREWAVERSE Quick Panel">☰</button>
-  <div class="brand">AREWAVERSE</div>
-
-  <input
-    class="search-box"
-    type="search"
-    placeholder="Search people, ideas and opportunities..."
-  >
-
-  <div class="top-actions">
-    <a class="top-link" href="dashboard.html">Home</a>
-    <a class="top-link" href="people.html">People</a>
-    <button class="icon-button" aria-label="Notifications">♧</button>
-    <span id="motionStatus" aria-live="polite" style="font-size:10px;color:var(--muted);white-space:nowrap">Motion: checking</span>
-    <img class="small-avatar" id="topAvatar" alt="Profile">
-    <button class="logout-button" id="logoutBtn" type="button">Logout</button>
+<header class="topbar" aria-label="Feed controls">
+  <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+  </button>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-search-wrap">
+    <input class="search-box" id="globalSearchInput" type="search" placeholder="Search people, ideas and opportunities..." aria-label="Search">
   </div>
+  <button class="icon-button" id="searchToggleBtn" type="button" aria-label="Open search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
+  </button>
+  <button class="icon-button notification-button" id="notificationsBtn" type="button" aria-label="Notifications">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+  </button>
+  <img class="small-avatar" id="topAvatar" alt="Profile">
+  <button class="logout-button" id="logoutBtn" type="button">Logout</button>
 </header>
 
 <div class="layout">
@@ -1067,19 +1142,19 @@ button{font-family:inherit;cursor:pointer}
 
 
 <nav class="mobile-nav" aria-label="Main navigation">
-  <a class="active" href="dashboard.html"><span>⌂</span>Home</a>
-  <a href="people.html"><span>♙</span>People</a>
-  <a href="#explore"><span>⌕</span>Explore</a>
-  <a href="#create" id="createSpaceNav"><span>＋</span>Create</a>
-  <a href="profile.html"><span>◎</span>Profile</a>
+  <a class="active" href="dashboard.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+  <a href="people.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.4-3.5 2.5-5.4 6.2-5.4s5.8 1.9 6.2 5.4M16 5.2a3.2 3.2 0 0 1 0 6.2M17 14.8c2.4.6 3.7 2.3 4.1 5.2"/></svg><span>People</span></a>
+  <a href="#explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.2"/><path d="m16.5 16.5 4 4"/></svg><span>Explore</span></a>
+  <a href="#create" id="createSpaceNav" class="nav-create"><span class="create-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Create</span></a>
+  <a href="profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c.5-4.1 3-6.2 7.5-6.2s7 2.1 7.5 6.2"/></svg><span>Profile</span></a>
 </nav>
 
 <div class="motion-backdrop" id="motionBackdrop"></div>
-<aside class="motion-drawer" id="motionDrawer" aria-label="AREWAVERSE Quick Panel" aria-hidden="true">
-  <div class="motion-drawer-head"><div class="motion-drawer-title">AREWAVERSE PANEL</div><button class="motion-close" id="motionClose" type="button" aria-label="Close menu">×</button></div>
+<aside class="motion-drawer" id="motionDrawer" aria-label="Main menu" aria-hidden="true">
+  <div class="motion-drawer-head"><div class="motion-drawer-title">MENU</div><button class="motion-close" id="motionClose" type="button" aria-label="Close menu">×</button></div>
   <div class="motion-drawer-user"><img class="profile-photo" id="drawerAvatar" alt="Profile"><strong id="drawerName">AREWAVERSE Member</strong><span class="profile-handle" id="drawerUsername">@member</span></div>
   <div class="motion-drawer-list" id="motionDrawerLinks"></div>
-  <p class="motion-hint">Motion navigation: double-move your phone right, left, up or down. A menu button is always available if motion sensing is unsupported or disabled.</p>
+  <p class="motion-hint">Browse content categories, contributions and account settings.</p>
 </aside>
 
 
@@ -2075,11 +2150,8 @@ let motionCooldownUntil = 0;
 let motionPermissionGranted = false;
 let motionWasAboveThreshold = false;
 let gravityBaseline = null;
-const motionStatus = document.getElementById('motionStatus');
-let motionEventCount = 0;
-function setMotionStatus(message){ if(motionStatus) motionStatus.textContent = 'Motion: ' + message; }
 const motionMenus = {
-  east: {title:'', links:[['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
+  east: {title:'', links:[['My Profile','profile.html'],['Article','dashboard.html?category=article'],['Project','dashboard.html?category=project'],['Video','dashboard.html?category=video'],['Photo','dashboard.html?category=photo'],['All posts','dashboard.html?category=all'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
   north: {title:'NORTH · EXPLORE', links:[['People','people.html'],['Knowledge','#knowledge'],['Culture','#community'],['Business','#business'],['Opportunities','#opportunities']]},
   south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Videos','#feedCategories'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
@@ -2112,6 +2184,16 @@ function closeMotionPanel(){
   document.body.style.overflow='';
 }
 document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('east'));
+document.getElementById('searchToggleBtn')?.addEventListener('click',()=>{
+  const input=document.getElementById('globalSearchInput');
+  if(!input)return;
+  const opening=!input.classList.contains('is-open');
+  input.classList.toggle('is-open',opening);
+  if(opening)input.focus();
+});
+document.getElementById('globalSearchInput')?.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.currentTarget.classList.remove('is-open');event.currentTarget.blur();}
+});
 document.getElementById('motionClose').addEventListener('click',closeMotionPanel);
 motionBackdrop.addEventListener('click',closeMotionPanel);
 
@@ -2162,94 +2244,6 @@ motionLinks.addEventListener('click',async event=>{
     window.location.href='login.html';
   }
 });
-/* Detect two separate directional movement pulses.
-   Prefer true acceleration when available; otherwise remove gravity from the inclusive sensor. */
-function handleDirectionalMotion(event){
-  motionEventCount++;
-  if(motionEventCount === 1) setMotionStatus('sensor active');
-  const now = Date.now();
-  if(now < motionCooldownUntil || document.hidden || motionDrawer.classList.contains('open')) return;
-
-  const direct = event.acceleration;
-  const inclusive = event.accelerationIncludingGravity;
-  const directValid = direct && Number.isFinite(Number(direct.x)) && Number.isFinite(Number(direct.y));
-  const source = directValid ? direct : inclusive;
-  if(!source) return;
-
-  const rawX = Number(source.x);
-  const rawY = Number(source.y);
-  if(!Number.isFinite(rawX) || !Number.isFinite(rawY)) return;
-
-  let x = rawX;
-  let y = rawY;
-  if(source === inclusive){
-    if(!gravityBaseline){
-      gravityBaseline = {x:rawX,y:rawY};
-      return;
-    }
-    /* Slow baseline follows gravity/orientation, not the quick shake itself. */
-    gravityBaseline.x = gravityBaseline.x * 0.985 + rawX * 0.015;
-    gravityBaseline.y = gravityBaseline.y * 0.985 + rawY * 0.015;
-    x = rawX - gravityBaseline.x;
-    y = rawY - gravityBaseline.y;
-  }
-
-  const strength = Math.hypot(x,y);
-  setMotionStatus('active · X '+x.toFixed(1)+' Y '+y.toFixed(1)+' · '+strength.toFixed(1));
-  if(strength < 1.8){
-    motionWasAboveThreshold = false;
-    if(lastMotionPeak && now-lastMotionPeak > 1400){
-      lastMotionPeak = 0;
-      firstMotionDirection = null;
-    }
-    return;
-  }
-  if(strength < 3.2 || motionWasAboveThreshold) return;
-
-  motionWasAboveThreshold = true;
-  const direction = Math.abs(x) >= Math.abs(y)
-    ? (x > 0 ? 'east' : 'west')
-    : (y < 0 ? 'north' : 'south');
-
-  if(!lastMotionPeak || now-lastMotionPeak > 1400){
-    firstMotionDirection = direction;
-    lastMotionPeak = now;
-    return;
-  }
-
-  if(direction === firstMotionDirection){
-    motionCooldownUntil = now + 1700;
-    lastMotionPeak = 0;
-    firstMotionDirection = null;
-    motionWasAboveThreshold = false;
-    openMotionPanel(direction);
-  }else{
-    /* Keep the newest pulse as the first half of a possible same-direction double move. */
-    firstMotionDirection = direction;
-    lastMotionPeak = now;
-  }
-}
-function startMotionNavigation(){
-  if(!('DeviceMotionEvent' in window)){ setMotionStatus('not supported'); return; }
-  window.removeEventListener('devicemotion',handleDirectionalMotion);
-  window.addEventListener('devicemotion',handleDirectionalMotion,{passive:true});
-  setMotionStatus('listening');
-}
-if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
-  document.getElementById('motionMenuBtn').addEventListener('click',async()=>{
-    if(motionPermissionGranted) return;
-    try{
-      const permission=await DeviceMotionEvent.requestPermission();
-      if(permission==='granted'){motionPermissionGranted=true;startMotionNavigation();}
-      else setMotionStatus('permission denied');
-    }catch(error){console.warn('Motion permission was not granted:',error);setMotionStatus('permission error');}
-  },{once:true});
-}else{
-  startMotionNavigation();
-}
-if(!('DeviceMotionEvent' in window)) setMotionStatus('not supported');
-
-
 const storyCache = new Map();
 let activeStoryId = null;
 let storyModalReturnFocus = null;
