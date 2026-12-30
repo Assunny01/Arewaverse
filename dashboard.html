@@ -747,6 +747,7 @@ button{font-family:inherit;cursor:pointer}
 .story-tile-name{width:100%;font-size:10px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .story-tile-meta{font-size:9px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .story-empty{font-size:11px;color:var(--muted);padding:8px 2px;align-self:center}
+.story-retry-button{margin-left:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(196,155,80,.14);color:var(--gold);font:inherit;font-weight:700;cursor:pointer}
 .story-archive-action{flex:0 0 auto;align-self:center}
 .story-modal-backdrop{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:15px}
 .story-modal-backdrop[hidden]{display:none}
@@ -2288,17 +2289,22 @@ function storyMediaTypeChanged(){
 async function loadStories(){
   const list=document.getElementById('storyList');
   if(!list)return;
-  const {data,error}=await supabase.from('stories')
-    .select('id,author_id,story_type,content,media_path,visibility,upload_status,created_at,expires_at,profiles(display_name,username,avatar_url)')
-    .eq('upload_status','ready')
-    .is('archived_at',null)
-    .gt('expires_at',new Date().toISOString())
-    .order('created_at',{ascending:false}).limit(100);
-  if(error){
-    console.warn('Stories unavailable:',error);
-    list.innerHTML='<p class="story-empty">Stories are unavailable until the Feed migration is applied to the development database.</p>';
-    return;
-  }
+  list.setAttribute('aria-busy','true');
+  list.innerHTML='<p class="story-empty">Loading stories…</p>';
+  let queryTimer;
+  try{
+    const query=supabase.from('stories')
+      .select('id,author_id,story_type,content,media_path,visibility,upload_status,created_at,expires_at,profiles(display_name,username,avatar_url)')
+      .eq('upload_status','ready')
+      .is('archived_at',null)
+      .gt('expires_at',new Date().toISOString())
+      .order('created_at',{ascending:false}).limit(100);
+    const result=await Promise.race([
+      query,
+      new Promise((_,reject)=>{queryTimer=window.setTimeout(()=>reject(new Error('Stories request timed out')),12000);})
+    ]);
+    const {data,error}=result;
+    if(error)throw error;
   storyCache.clear();
   (data||[]).forEach(story=>storyCache.set(story.id,story));
   const stories=data||[];
@@ -2323,6 +2329,14 @@ async function loadStories(){
   }).join('');
   const createTile=list.querySelector('#createStoryButton');
   if(createTile)createTile.addEventListener('click',openStoryComposer);
+  }catch(error){
+    console.error('Stories failed to load:',error);
+    list.innerHTML='<div class="story-empty" role="status">Stories could not load. Check your connection and try again. <button type="button" class="story-retry-button" id="retryStoriesButton">Retry</button></div>';
+    list.querySelector('#retryStoriesButton')?.addEventListener('click',loadStories);
+  }finally{
+    window.clearTimeout(queryTimer);
+    list.removeAttribute('aria-busy');
+  }
 }
 function closeStoryModal(){
   document.getElementById('storyModalBackdrop').hidden=true;
