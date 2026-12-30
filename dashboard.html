@@ -1470,6 +1470,8 @@ async function loadFeed(append = false){
     }
     query=query.in('post_id',savedPostIds);
   }
+  const requestedPostId=new URLSearchParams(window.location.search).get('post_id');
+  if(requestedPostId&&/^[0-9a-f-]{36}$/i.test(requestedPostId))query=query.eq('post_id',requestedPostId);
   const requestedHashtag=new URLSearchParams(window.location.search).get('hashtag');
   const activeHashtag=requestedHashtag&&/^[\p{L}\p{N}_]{1,50}$/u.test(requestedHashtag)?requestedHashtag:null;
   if(activeHashtag)query=query.ilike('content','%#'+activeHashtag+'%');
@@ -1695,6 +1697,10 @@ async function loadFeed(append = false){
   if(append) feed.insertAdjacentHTML('beforeend',postMarkup);
   else feed.innerHTML = postMarkup;
   renderFeedPagination(feed);
+  if(requestedPostId&&!append){
+    const target=feed.querySelector('[data-post-id="'+CSS.escape(requestedPostId)+'"]');
+    if(target)requestAnimationFrame(()=>target.scrollIntoView({behavior:'smooth',block:'center'}));
+  }
 }
 
 async function saveComposerPost(status){
@@ -2502,53 +2508,70 @@ function showGlobalSearchMessage(message){
   globalSearchResults.appendChild(item);
   globalSearchResults.classList.add('active');
 }
-function renderGlobalSearchResults(members){
+function renderGlobalSearchResults(members,posts){
   globalSearchResults.innerHTML='';
-  if(!members.length){showGlobalSearchMessage('No members found. Try another name or username.');return;}
-  members.forEach(member=>{
-    const name=member.display_name||member.username||'AREWAVERSE Member';
-    const link=document.createElement('a');
-    link.className='global-search-result';
-    link.href='profile.html?user_id='+encodeURIComponent(member.id);
-    link.setAttribute('role','option');
-    const avatar=document.createElement('span');
-    avatar.className='global-search-avatar';
-    if(member.avatar_url){
-      const img=document.createElement('img');
-      img.src=member.avatar_url;
-      img.alt='';
-      img.onerror=()=>{avatar.replaceChildren();avatar.textContent=name.trim().charAt(0).toUpperCase()||'A';};
-      avatar.appendChild(img);
-    }else avatar.textContent=name.trim().charAt(0).toUpperCase()||'A';
-    const identity=document.createElement('span');
-    const display=document.createElement('div');
-    display.className='global-search-name';
-    display.textContent=name;
-    const username=document.createElement('div');
-    username.className='global-search-username';
-    username.textContent='@'+(member.username||'member');
-    identity.append(display,username);
-    link.append(avatar,identity);
-    globalSearchResults.appendChild(link);
-  });
+  if(!members.length&&!posts.length){showGlobalSearchMessage('No people or posts found. Try another search.');return;}
+  if(members.length){
+    const heading=document.createElement('div');heading.className='global-search-hint';heading.textContent='PEOPLE';globalSearchResults.appendChild(heading);
+    members.forEach(member=>{
+      const name=member.display_name||member.username||'AREWAVERSE Member';
+      const link=document.createElement('a');
+      link.className='global-search-result';
+      link.href='profile.html?user_id='+encodeURIComponent(member.id);
+      link.setAttribute('role','option');
+      const avatar=document.createElement('span');avatar.className='global-search-avatar';
+      if(member.avatar_url){
+        const img=document.createElement('img');img.src=member.avatar_url;img.alt='';
+        img.onerror=()=>{avatar.replaceChildren();avatar.textContent=name.trim().charAt(0).toUpperCase()||'A';};
+        avatar.appendChild(img);
+      }else avatar.textContent=name.trim().charAt(0).toUpperCase()||'A';
+      const identity=document.createElement('span');
+      const display=document.createElement('div');display.className='global-search-name';display.textContent=name;
+      const username=document.createElement('div');username.className='global-search-username';username.textContent='@'+(member.username||'member');
+      identity.append(display,username);link.append(avatar,identity);globalSearchResults.appendChild(link);
+    });
+  }
+  if(posts.length){
+    const heading=document.createElement('div');heading.className='global-search-hint';heading.textContent='POSTS';globalSearchResults.appendChild(heading);
+    posts.forEach(post=>{
+      const link=document.createElement('a');link.className='global-search-result';
+      link.href='dashboard.html?post_id='+encodeURIComponent(post.post_id);
+      const avatar=document.createElement('span');avatar.className='global-search-avatar';
+      const author=post.post_author_display_name||post.post_author_username||'AREWAVERSE Member';
+      if(post.post_author_avatar_url){const img=document.createElement('img');img.src=post.post_author_avatar_url;img.alt='';avatar.appendChild(img);}
+      else avatar.textContent=author.trim().charAt(0).toUpperCase()||'A';
+      const identity=document.createElement('span');
+      const title=document.createElement('div');title.className='global-search-name';title.textContent=author+' · '+(post.post_type||'post');
+      const excerpt=document.createElement('div');excerpt.className='global-search-username';
+      const clean=String(post.content||'').replace(/\s+/g,' ').trim();
+      excerpt.textContent=clean.length>115?clean.slice(0,112)+'…':(clean||'Open post');
+      identity.append(title,excerpt);link.append(avatar,identity);globalSearchResults.appendChild(link);
+    });
+  }
   globalSearchResults.classList.add('active');
 }
 async function runGlobalMemberSearch(query){
   const request=++globalSearchRequest;
   globalSearchDiscover.hidden=true;
-  if(query.length<2){showGlobalSearchMessage('Type at least 2 characters to search members.');return;}
-  showGlobalSearchMessage('Searching members…');
+  const safeQuery=String(query||'').trim().replace(/[,%_*()]/g,' ').replace(/\s+/g,' ').slice(0,80);
+  if(safeQuery.length<2){showGlobalSearchMessage('Type at least 2 characters to search people and posts.');return;}
+  showGlobalSearchMessage('Searching people and posts…');
   try{
-    const {data,error}=await supabase.from('public_profiles')
-      .select('id,username,display_name,avatar_url')
-      .or('display_name.ilike.%'+query+'%,username.ilike.%'+query+'%')
-      .limit(20);
+    const [peopleResult,postResult]=await Promise.all([
+      supabase.from('public_profiles').select('id,username,display_name,avatar_url')
+        .or('display_name.ilike.%'+safeQuery+'%,username.ilike.%'+safeQuery+'%').limit(12),
+      supabase.from('feed_activities')
+        .select('post_id,content,post_type,post_author_display_name,post_author_username,post_author_avatar_url,activity_created_at')
+        .ilike('content','%'+safeQuery+'%').order('activity_created_at',{ascending:false}).limit(20)
+    ]);
     if(request!==globalSearchRequest)return;
-    if(error)throw error;
-    renderGlobalSearchResults(data||[]);
+    if(peopleResult.error)throw peopleResult.error;
+    if(postResult.error)throw postResult.error;
+    const uniquePosts=[...new Map((postResult.data||[]).map(item=>[item.post_id,item])).values()].slice(0,12);
+    renderGlobalSearchResults(peopleResult.data||[],uniquePosts);
   }catch(error){
     if(request!==globalSearchRequest)return;
-    console.error('Member search failed:',error);
+    console.error('Global search failed:',error);
     showGlobalSearchMessage('Search is temporarily unavailable. Please try again.');
   }
 }
