@@ -1411,10 +1411,25 @@ async function loadFeed(append = false){
     renderFeedPagination(feed);
   }
 
+  let savedPostIds=[];
+  const savedView=new URLSearchParams(window.location.search).get('view')==='saved';
+  if(savedView&&!currentUserId){window.location.href='login.html';return;}
+  if(currentUserId){
+    const savedResult=await supabase.from('saved_posts').select('post_id').eq('user_id',currentUserId);
+    if(savedResult.error)console.warn('Saved posts could not be loaded:',savedResult.error);
+    else savedPostIds=(savedResult.data||[]).map(item=>item.post_id);
+  }
   let query = supabase
     .from('feed_activities')
     .select('activity_type,activity_id,activity_created_at,post_id,actor_id,quote_content,post_author_id,post_type,content,visibility,location,mood,post_created_at,actor_display_name,actor_username,actor_avatar_url,post_author_display_name,post_author_username,post_author_avatar_url');
 
+  if(savedView){
+    if(!savedPostIds.length){
+      feed.innerHTML='<div class="empty-feed"><h3>No saved posts yet</h3><p>Save posts from the Feed and they will appear here.</p></div>';
+      feedHasMore=false;feedLoadingMore=false;return;
+    }
+    query=query.in('post_id',savedPostIds);
+  }
   const requestedHashtag=new URLSearchParams(window.location.search).get('hashtag');
   const activeHashtag=requestedHashtag&&/^[\p{L}\p{N}_]{1,50}$/u.test(requestedHashtag)?requestedHashtag:null;
   if(activeHashtag)query=query.ilike('content','%#'+activeHashtag+'%');
@@ -1562,6 +1577,7 @@ async function loadFeed(append = false){
     const postComments = comments.filter(item => item.post_id === post.id);
     const postReposts=reposts.filter(item=>item.post_id===post.id);
     const myRepost=postReposts.find(item=>item.user_id===currentUserId);
+    const isSaved=savedPostIds.includes(post.id);
     const quoteMarkup=activityQuoteMarkup;
     const postMediaMarkup=(mediaByPost[post.id]||[]).map(item=>item.media_type==='image'
       ? '<img class="post-attachment-image" loading="lazy" src="'+escapeText(item.url)+'" alt="Post attachment">'
@@ -1618,6 +1634,7 @@ async function loadFeed(append = false){
         ${currentUserId ? `<button class="post-action ${myRepost?'active':''}" type="button" data-action="repost" aria-pressed="${Boolean(myRepost)}">${myRepost?'↶ Undo Repost':'↻ Repost'} · ${postReposts.length}</button>
         <button class="post-action" type="button" data-action="quote-repost">Quote</button>` : ''}
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
+        ${currentUserId?'<button class="post-action '+(isSaved?'active':'')+'" type="button" data-action="save" aria-pressed="'+Boolean(isSaved)+'">'+(isSaved?'🔖 Saved':'♧ Save')+'</button>':''}
         <button class="post-action" type="button" data-action="share">Share</button>
       </div>
       <section class="post-comments" hidden>
@@ -1884,6 +1901,26 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
   const button = event.target.closest('[data-action]');
   if(!button) return;
   const action = button.dataset.action;
+  if(action==='save'){
+    if(!currentUserId){window.location.href='login.html';return;}
+    button.disabled=true;
+    try{
+      const postId=button.closest('[data-post-id]').dataset.postId;
+      const isSaved=button.getAttribute('aria-pressed')==='true';
+      const result=isSaved
+        ? await supabase.from('saved_posts').delete().eq('user_id',currentUserId).eq('post_id',postId)
+        : await supabase.from('saved_posts').insert({user_id:currentUserId,post_id:postId});
+      if(result.error)throw result.error;
+      if(isSaved){
+        button.textContent='♧ Save';button.classList.remove('active');button.setAttribute('aria-pressed','false');
+        if(new URLSearchParams(window.location.search).get('view')==='saved')await loadFeed();
+      }else{
+        button.textContent='🔖 Saved';button.classList.add('active');button.setAttribute('aria-pressed','true');
+      }
+    }catch(error){console.error('Save post failed:',error);window.alert(error.message||'Could not save this post. Try again.');}
+    finally{button.disabled=false;}
+    return;
+  }
   const commentItem = button.closest('[data-comment-id]');
   if(commentItem && action === 'reply-comment'){
     const replyForm=commentItem.querySelector('.comment-reply-form');
@@ -2354,7 +2391,7 @@ let motionWasAboveThreshold = false;
 let gravityBaseline = null;
 const motionMenus = {
   east: {title:'', links:[['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
-  west: {title:'', links:[['All posts','dashboard.html?category=all'],['Article','dashboard.html?category=article'],['Project','dashboard.html?category=project'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
+  west: {title:'', links:[['All posts','dashboard.html?category=all'],['Article','dashboard.html?category=article'],['Project','dashboard.html?category=project'],['Notifications','#notifications'],['Saved','dashboard.html?view=saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   north: {title:'NORTH · EXPLORE', links:[['People','people.html'],['Knowledge','#knowledge'],['Culture','#community'],['Business','#business'],['Opportunities','#opportunities']]},
   south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
 };
