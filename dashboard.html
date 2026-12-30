@@ -828,16 +828,29 @@ button{font-family:inherit;cursor:pointer}
 .topbar .brand{display:none}
 .topbar-spacer{flex:1}
 .topbar-search-wrap{position:relative;flex:0 1 420px}
-.global-search-results{position:absolute;top:calc(100% + 9px);left:0;right:0;z-index:100;max-height:min(65vh,460px);overflow-y:auto;padding:8px;border:1px solid rgba(234,240,248,.13);border-radius:16px;background:#0d2037;box-shadow:0 18px 45px rgba(0,0,0,.38)}
-.global-search-results[hidden]{display:none}
-.global-search-hint,.global-search-empty{padding:13px 12px;color:var(--muted);font-size:13px}
-.global-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:10px;border:0;border-radius:11px;background:transparent;color:var(--white);text-align:left;text-decoration:none}
+.topbar .search-box{display:block;width:100%;max-width:none;margin:0;cursor:pointer}
+.global-search-overlay{position:fixed;inset:0;z-index:200;background:#071426;color:var(--white);display:flex;flex-direction:column;padding: max(18px,env(safe-area-inset-top)) 0 max(18px,env(safe-area-inset-bottom));}
+.global-search-overlay[hidden]{display:none}
+.global-search-head{display:flex;align-items:center;gap:12px;padding:0 18px 16px;border-bottom:1px solid rgba(234,240,248,.09)}
+.global-search-back{width:42px;height:42px;border:0;border-radius:50%;background:#10233b;color:var(--white);font-size:22px}
+.global-search-field{flex:1;min-width:0;padding:13px 16px;border:1px solid rgba(234,240,248,.14);border-radius:24px;background:#10233b;color:var(--white);outline:none}
+.global-search-field:focus{border-color:var(--gold)}
+.global-search-body{overflow-y:auto;padding:20px 18px 36px;max-width:760px;width:100%;margin:0 auto}
+.global-search-section{margin:0 0 24px}
+.global-search-section h3{margin:0 0 12px;color:var(--gold);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.global-search-suggestion{display:flex;align-items:center;gap:12px;width:100%;padding:13px 10px;border:0;border-bottom:1px solid rgba(234,240,248,.07);background:transparent;color:var(--white);text-align:left}
+.global-search-suggestion:last-child{border-bottom:0}
+.global-search-suggestion .suggestion-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#102d4c;color:var(--gold)}
+.global-search-results{display:none;padding:0}
+.global-search-results.active{display:block}
+.global-search-hint{padding:13px 4px;color:var(--muted);font-size:13px}
+.global-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:13px 10px;border:0;border-bottom:1px solid rgba(234,240,248,.07);background:transparent;color:var(--white);text-align:left;text-decoration:none}
 .global-search-result:hover,.global-search-result:focus-visible{background:rgba(234,240,248,.07);outline:none}
-.global-search-avatar{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#173B63;color:var(--gold);font-weight:750}
+.global-search-avatar{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#173B63;color:var(--gold);font-weight:750}
 .global-search-avatar img{width:100%;height:100%;object-fit:cover}
-.global-search-name{font-size:13px;font-weight:750}
+.global-search-name{font-size:14px;font-weight:750}
 .global-search-username{margin-top:3px;color:var(--muted);font-size:12px}
-.topbar .search-box{display:block;width:100%;max-width:none;margin:0}
+@media(max-width:650px){.topbar-search-wrap{position:absolute;left:62px;right:112px;top:8px;z-index:2}.topbar .search-box{padding:10px 14px;border-radius:20px}.global-search-head{padding-left:12px;padding-right:12px}.global-search-body{padding-left:14px;padding-right:14px}}
 .topbar .icon-button,.topbar .motion-menu-btn{
   width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;padding:0;
   border:1px solid rgba(234,240,248,.10);border-radius:50%;
@@ -957,6 +970,28 @@ button{font-family:inherit;cursor:pointer}
   <a class="public-auth-link" id="publicAuthLink" href="login.html" hidden>Log in / Sign up</a>
   <button class="logout-button" id="logoutBtn" type="button">Logout</button>
 </header>
+<section class="global-search-overlay" id="globalSearchOverlay" aria-label="Search AREWAVERSE" hidden>
+  <div class="global-search-head">
+    <button class="global-search-back" id="globalSearchBack" type="button" aria-label="Close search">←</button>
+    <input class="global-search-field" id="globalSearchOverlayInput" type="search" placeholder="Search people, posts and topics..." autocomplete="off" aria-label="Search AREWAVERSE">
+  </div>
+  <div class="global-search-body">
+    <div id="globalSearchDiscover">
+      <section class="global-search-section">
+        <h3>Suggested searches</h3>
+        <button class="global-search-suggestion" type="button" data-search-term="Technology"><span class="suggestion-icon">⌕</span><span>Technology</span></button>
+        <button class="global-search-suggestion" type="button" data-search-term="Education"><span class="suggestion-icon">⌕</span><span>Education</span></button>
+        <button class="global-search-suggestion" type="button" data-search-term="Arewa culture"><span class="suggestion-icon">⌕</span><span>Arewa culture</span></button>
+        <button class="global-search-suggestion" type="button" data-search-term="Business"><span class="suggestion-icon">⌕</span><span>Business</span></button>
+      </section>
+      <section class="global-search-section">
+        <h3>Explore AREWAVERSE</h3>
+        <div class="global-search-hint">Discover members, ideas and opportunities across the community.</div>
+      </section>
+    </div>
+    <div class="global-search-results" id="globalSearchResults" role="listbox" aria-label="Member search results"></div>
+  </div>
+</section>
 
 <div class="layout">
 
@@ -2435,14 +2470,29 @@ function closeMotionPanel(){
 }
 document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('west'));
 const globalSearchInput=document.getElementById('globalSearchInput');
-const globalSearchWrap=document.getElementById('globalSearchWrap');
+const globalSearchOverlay=document.getElementById('globalSearchOverlay');
+const globalSearchOverlayInput=document.getElementById('globalSearchOverlayInput');
+const globalSearchDiscover=document.getElementById('globalSearchDiscover');
 const globalSearchResults=document.getElementById('globalSearchResults');
 let globalSearchTimer=null;
 let globalSearchRequest=0;
+function openGlobalSearch(){
+  if(!globalSearchOverlay||!globalSearchOverlayInput)return;
+  globalSearchOverlay.hidden=false;
+  document.body.style.overflow='hidden';
+  globalSearchOverlayInput.value=globalSearchInput?.value||'';
+  globalSearchDiscover.hidden=!!globalSearchOverlayInput.value.trim();
+  globalSearchResults.classList.toggle('active',!!globalSearchOverlayInput.value.trim());
+  globalSearchOverlayInput.focus();
+  if(globalSearchOverlayInput.value.trim())runGlobalMemberSearch(globalSearchOverlayInput.value.trim());
+}
 function closeGlobalSearch(){
-  if(!globalSearchResults||!globalSearchInput)return;
-  globalSearchResults.hidden=true;
-  globalSearchInput.setAttribute('aria-expanded','false');
+  if(!globalSearchOverlay)return;
+  globalSearchOverlay.hidden=true;
+  document.body.style.overflow='';
+  globalSearchResults.classList.remove('active');
+  globalSearchOverlayInput.value='';
+  if(globalSearchInput)globalSearchInput.value='';
 }
 function showGlobalSearchMessage(message){
   globalSearchResults.innerHTML='';
@@ -2450,8 +2500,7 @@ function showGlobalSearchMessage(message){
   item.className='global-search-hint';
   item.textContent=message;
   globalSearchResults.appendChild(item);
-  globalSearchResults.hidden=false;
-  globalSearchInput.setAttribute('aria-expanded','true');
+  globalSearchResults.classList.add('active');
 }
 function renderGlobalSearchResults(members){
   globalSearchResults.innerHTML='';
@@ -2482,18 +2531,18 @@ function renderGlobalSearchResults(members){
     link.append(avatar,identity);
     globalSearchResults.appendChild(link);
   });
-  globalSearchResults.hidden=false;
-  globalSearchInput.setAttribute('aria-expanded','true');
+  globalSearchResults.classList.add('active');
 }
 async function runGlobalMemberSearch(query){
   const request=++globalSearchRequest;
+  globalSearchDiscover.hidden=true;
   if(query.length<2){showGlobalSearchMessage('Type at least 2 characters to search members.');return;}
   showGlobalSearchMessage('Searching members…');
   try{
     const {data,error}=await supabase.from('public_profiles')
       .select('id,username,display_name,avatar_url')
       .or('display_name.ilike.%'+query+'%,username.ilike.%'+query+'%')
-      .limit(12);
+      .limit(20);
     if(request!==globalSearchRequest)return;
     if(error)throw error;
     renderGlobalSearchResults(data||[]);
@@ -2503,32 +2552,29 @@ async function runGlobalMemberSearch(query){
     showGlobalSearchMessage('Search is temporarily unavailable. Please try again.');
   }
 }
-globalSearchInput?.addEventListener('focus',()=>{
-  if(globalSearchInput.value.trim())runGlobalMemberSearch(globalSearchInput.value.trim());
-  else showGlobalSearchMessage('Search people by name or username.');
-});
-globalSearchInput?.addEventListener('input',()=>{
+globalSearchInput?.addEventListener('click',openGlobalSearch);
+globalSearchInput?.addEventListener('focus',openGlobalSearch);
+document.getElementById('searchToggleBtn')?.addEventListener('click',openGlobalSearch);
+globalSearchOverlayInput?.addEventListener('input',()=>{
   clearTimeout(globalSearchTimer);
-  const query=globalSearchInput.value.trim();
+  const query=globalSearchOverlayInput.value.trim();
+  globalSearchDiscover.hidden=!!query;
+  if(!query){globalSearchResults.classList.remove('active');globalSearchResults.innerHTML='';return;}
   globalSearchTimer=setTimeout(()=>runGlobalMemberSearch(query),250);
 });
-document.getElementById('searchToggleBtn')?.addEventListener('click',()=>{
-  const input=globalSearchInput;
-  if(!input)return;
-  const opening=!input.classList.contains('is-open');
-  input.classList.toggle('is-open',opening);
-  if(opening)input.focus();
-  else closeGlobalSearch();
+document.getElementById('globalSearchBack')?.addEventListener('click',closeGlobalSearch);
+document.querySelectorAll('.global-search-suggestion').forEach(button=>{
+  button.addEventListener('click',()=>{
+    const term=button.dataset.searchTerm||'';
+    globalSearchOverlayInput.value=term;
+    runGlobalMemberSearch(term);
+  });
 });
-globalSearchInput?.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){
-    closeGlobalSearch();
-    event.currentTarget.classList.remove('is-open');
-    event.currentTarget.blur();
-  }
+globalSearchOverlayInput?.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){closeGlobalSearch();globalSearchInput?.blur();}
 });
-document.addEventListener('click',event=>{
-  if(globalSearchWrap&&!globalSearchWrap.contains(event.target)&&event.target?.id!=='searchToggleBtn')closeGlobalSearch();
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&globalSearchOverlay&&!globalSearchOverlay.hidden)closeGlobalSearch();
 });
 document.getElementById('motionClose').addEventListener('click',closeMotionPanel);
 motionBackdrop.addEventListener('click',closeMotionPanel);
