@@ -479,6 +479,20 @@ button{font-family:inherit;cursor:pointer}
   border:1px solid rgba(234,240,248,.08);
 }
 .feed-notice{color:var(--muted);font-size:13px;padding:18px;text-align:center}
+.feed-skeleton{display:grid;gap:14px}
+.feed-skeleton-card{padding:17px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.feed-skeleton-head{display:flex;align-items:center;gap:11px;margin-bottom:17px}
+.feed-skeleton-avatar,.feed-skeleton-line,.feed-skeleton-block{background:linear-gradient(100deg,#10233B 20%,#1B3858 38%,#10233B 58%);background-size:220% 100%;animation:feedShimmer 1.45s ease-in-out infinite}
+.feed-skeleton-avatar{width:42px;height:42px;border-radius:50%;flex:none}
+.feed-skeleton-lines{display:grid;gap:8px;flex:1}
+.feed-skeleton-line{height:9px;border-radius:8px;width:58%}
+.feed-skeleton-line.short{width:34%;height:7px}
+.feed-skeleton-block{height:12px;border-radius:7px;margin:12px 0;width:100%}
+.feed-skeleton-block.medium{width:83%}
+.feed-skeleton-block.small{width:55%}
+.feed-skeleton-media{height:145px;border-radius:10px;margin-top:16px;background:linear-gradient(100deg,#0B1B30 20%,#173B63 38%,#0B1B30 58%);background-size:220% 100%;animation:feedShimmer 1.45s ease-in-out infinite}
+@keyframes feedShimmer{to{background-position:-220% 0}}
+@media(prefers-reduced-motion:reduce){.feed-skeleton-avatar,.feed-skeleton-line,.feed-skeleton-block,.feed-skeleton-media{animation:none}}
 .post-menu{position:relative;margin-left:auto;flex:0 0 auto}
 .post-menu summary{list-style:none;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:rgba(7,20,38,.4);color:var(--gold);font-size:22px;line-height:1}
 .post-menu summary::-webkit-details-marker{display:none}
@@ -907,24 +921,7 @@ button{font-family:inherit;cursor:pointer}
 
 <body>
 
-<div class="brand-loading" id="brandLoading" role="status" aria-live="polite">
-  <div class="brand-loading-inner">
-    <div class="brand-loading-mark">A</div>
-    <div class="brand-loading-name">AREWA<span>VERSE</span></div>
-    <div class="brand-loading-tagline">One world. Many voices. Endless possibilities.</div>
-  </div>
-</div>
 
-<!-- Independent failsafe: works even if the Supabase module cannot load. -->
-<script>
-  window.setTimeout(function(){
-    var splash = document.getElementById('brandLoading');
-    if(splash){
-      splash.classList.add('hide');
-      window.setTimeout(function(){ splash.remove(); }, 500);
-    }
-  }, 4500);
-</script>
 
 <header class="topbar" aria-label="Feed controls">
   <button class="motion-menu-btn" id="motionMenuBtn" type="button" aria-label="Open menu">
@@ -1264,20 +1261,9 @@ function showAvatar(element, name, photoUrl){
 }
 
 async function loadDashboard(){
-  const splash = document.getElementById('brandLoading');
-  let splashHidden = false;
-  const hideSplash = () => {
-    if(splashHidden) return;
-    splashHidden = true;
-    if(splash){
-      splash.classList.add('hide');
-      window.setTimeout(()=>splash.remove(),500);
-    }
-  };
-  // Never let a slow feed request trap the visitor on the loading screen.
-  const splashFailsafe = window.setTimeout(hideSplash, 2500);
-
-  const {data:{user}, error} = await supabase.auth.getUser();
+  // Read the locally cached session quickly; the Feed skeleton remains visible while requests resolve.
+  const {data:{session}, error} = await supabase.auth.getSession();
+  const user=session?.user||null;
   currentUserId = user?.id || null;
   const isPublicVisitor = !currentUserId;
   document.body.classList.toggle('public-visitor',isPublicVisitor);
@@ -1286,6 +1272,7 @@ async function loadDashboard(){
   const authLink=document.getElementById('publicAuthLink');
   if(authLink) authLink.hidden=!isPublicVisitor;
   const storiesPromise = loadStories();
+  const feedPromise = loadFeed();
 
   if(user){
     const {data:profile} = await supabase
@@ -1312,7 +1299,7 @@ async function loadDashboard(){
   }
 
   // Public visitors can browse; member-only actions remain authenticated.
-  const feedAndStories=await Promise.allSettled([loadFeed(),storiesPromise]);
+  const feedAndStories=await Promise.allSettled([feedPromise,storiesPromise]);
   if(feedAndStories[0].status==='rejected'){
     console.error('Feed failed to initialize:',feedAndStories[0].reason);
   }
@@ -1321,8 +1308,6 @@ async function loadDashboard(){
     const storyList=document.getElementById('storyList');
     if(storyList)storyList.innerHTML='<p class="story-empty">Stories could not load. Please refresh and try again.</p>';
   }
-  window.clearTimeout(splashFailsafe);
-  hideSplash();
 }
 
 function escapeText(value){
@@ -1405,7 +1390,9 @@ async function loadFeed(append = false){
     feedCursor = null;
     feedHasMore = true;
     feedLoadingMore = false;
-    if(!feed.querySelector('[data-post-id]')) feed.innerHTML = '<p class="feed-notice">Loading contributions...</p>';
+    if(!feed.querySelector('[data-post-id]')) feed.innerHTML = `<div class="feed-skeleton" aria-label="Loading Feed" role="status">
+      ${[1,2,3].map(()=>'<div class="feed-skeleton-card"><div class="feed-skeleton-head"><span class="feed-skeleton-avatar"></span><div class="feed-skeleton-lines"><span class="feed-skeleton-line"></span><span class="feed-skeleton-line short"></span></div></div><span class="feed-skeleton-block"></span><span class="feed-skeleton-block medium"></span><span class="feed-skeleton-block small"></span><div class="feed-skeleton-media"></div></div>').join('')}
+    </div>`;
   }else{
     feedLoadingMore = true;
     renderFeedPagination(feed);
@@ -1414,7 +1401,8 @@ async function loadFeed(append = false){
   let savedPostIds=[];
   const savedView=new URLSearchParams(window.location.search).get('view')==='saved';
   if(savedView&&!currentUserId){window.location.href='login.html';return;}
-  if(currentUserId){
+  // Only Saved view needs saved IDs before the Feed query. Normal Feed must not wait on this optional request.
+  if(savedView&&currentUserId){
     const savedResult=await supabase.from('saved_posts').select('post_id').eq('user_id',currentUserId);
     if(savedResult.error)console.warn('Saved posts could not be loaded:',savedResult.error);
     else savedPostIds=(savedResult.data||[]).map(item=>item.post_id);
@@ -1485,14 +1473,17 @@ async function loadFeed(append = false){
   const repostQuery=activityReposts.length
     ? supabase.from('post_reposts').select('id,post_id,user_id,quote_content,created_at').in('id',activityReposts.map(item=>item.activity_id))
     : Promise.resolve({data:[],error:null});
-  const [{data:repostRows,error:repostError},interactionResults,reactionCountResult] = await Promise.all([
+  const [{data:repostRows,error:repostError},interactionResults,reactionCountResult,savedResult] = await Promise.all([
     repostQuery,
     currentUserId ? Promise.all([
       supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
       supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
     ]) : Promise.resolve(null),
-    supabase.from('post_reactions').select('post_id').in('post_id',postIds)
+    supabase.from('post_reactions').select('post_id').in('post_id',postIds),
+    (!savedView&&currentUserId) ? supabase.from('saved_posts').select('post_id').eq('user_id',currentUserId) : Promise.resolve({data:[],error:null})
   ]);
+  if(savedResult.error)console.warn('Saved status could not be loaded:',savedResult.error);
+  else if(!savedView)savedPostIds=(savedResult.data||[]).map(item=>item.post_id);
   if(repostError) console.warn('Reposts could not be loaded:',repostError);
   const reposts=repostRows||[];
   const reactionRows=interactionResults?.[0]?.data||[];
