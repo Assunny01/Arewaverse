@@ -89,8 +89,13 @@
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-    const SUPABASE_URL = 'https://mchsdzxfwvblpqqqarvz.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
+    const IS_DEV_PREVIEW = window.location.hostname.startsWith('deploy-preview-');
+    const SUPABASE_URL = IS_DEV_PREVIEW
+      ? 'https://yiwtgqxyudfdtlsmwgcr.supabase.co'
+      : 'https://mchsdzxfwvblpqqqarvz.supabase.co';
+    const SUPABASE_KEY = IS_DEV_PREVIEW
+      ? 'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe'
+      : 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
     const feed = document.getElementById('feed');
     const validCategories = ['all','article','project','photo','video'];
@@ -149,59 +154,44 @@
         feed.innerHTML = '<div class="state"><strong>This post link is invalid.</strong>The shared post could not be identified. Return to the public feed and try sharing it again.</div>';
         return;
       }
-
       if (!singlePost && (activeCategory === 'photo' || activeCategory === 'video')) {
         feed.innerHTML = '<div class="state"><strong>' + (activeCategory === 'photo' ? 'Photo' : 'Video') + ' sharing is coming soon</strong>Media publishing will be added in a later stage. Public text posts, articles and projects are available now.</div>';
         return;
       }
 
       feed.innerHTML = '<div class="state">Loading public contributions…</div>';
-      let query = supabase.from('posts')
-        .select('id,author_id,post_type,content,location,mood,created_at')
-        .eq('status','published')
-        .eq('visibility','public')
-        .is('deleted_at',null);
+      let query = supabase.from('feed_activities')
+        .select('activity_type,activity_id,activity_created_at,post_id,actor_id,quote_content,post_author_id,post_type,content,location,mood,post_created_at,actor_display_name,actor_username,actor_avatar_url,post_author_display_name,post_author_username,post_author_avatar_url')
+        .eq('visibility','public');
 
       if (singlePost) {
-        query = query.eq('id', sharedPostId);
+        query = query.eq('post_id', sharedPostId).eq('activity_type','post');
       } else if (activeCategory === 'article' || activeCategory === 'project') {
         query = query.eq('post_type', activeCategory);
       }
 
-      const {data:posts,error} = await query.order('created_at',{ascending:false}).limit(singlePost ? 1 : 30);
+      const {data:activities,error} = await query
+        .order('activity_created_at',{ascending:false})
+        .order('activity_id',{ascending:false})
+        .limit(singlePost ? 1 : 30);
       if (thisRequest !== requestNumber) return;
 
       if (error) {
         console.error('Public feed request failed:', error);
-        feed.innerHTML = '<div class="state"><strong>Public feed is temporarily unavailable</strong>Please try again later. If this continues, the public Data API access needs to be checked.</div>';
+        feed.innerHTML = '<div class="state"><strong>Public feed is temporarily unavailable</strong>Please try again later. The public feed access settings may need checking.</div>';
         return;
       }
-
-      if (!posts || posts.length === 0) {
+      if (!activities || activities.length === 0) {
         feed.innerHTML = singlePost
           ? '<div class="state"><strong>This post is unavailable.</strong>It may have been removed, made private, or is no longer publicly visible.</div>'
           : '<div class="state"><strong>Welcome to your world.</strong>No public contributions have been published here yet. Be among the first to share something useful.</div>';
         return;
       }
 
-      const authorIds = [...new Set(posts.map(post => post.author_id).filter(Boolean))];
-      let profilesById = {};
-      if (authorIds.length) {
-        const {data:profiles,error:profileError} = await supabase.from('public_profiles')
-          .select('id,username,display_name,avatar_url')
-          .in('id',authorIds);
-        if (profileError) {
-          console.warn('Public author details could not be loaded:', profileError);
-        } else {
-          profilesById = Object.fromEntries((profiles || []).map(profile => [profile.id,profile]));
-        }
-      }
-      if (thisRequest !== requestNumber) return;
-
       const {data:{user:currentUser}} = await supabase.auth.getUser();
       let reactionRows = [], commentRows = [];
-      if (currentUser && posts.length) {
-        const postIds = posts.map(post => post.id);
+      if (currentUser) {
+        const postIds = [...new Set(activities.map(item=>item.post_id))];
         const [reactionResult,commentResult] = await Promise.all([
           supabase.from('post_reactions').select('id,post_id,user_id,reaction_type').in('post_id',postIds),
           supabase.from('post_comments').select('id,post_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
@@ -213,41 +203,58 @@
       }
       if (thisRequest !== requestNumber) return;
 
-      feed.innerHTML = posts.map(post => {
-        const profile = profilesById[post.author_id] || {};
-        const author = profile.display_name || profile.username || 'AREWAVERSE member';
-        const initial = escapeHTML(author.trim().charAt(0).toUpperCase() || 'A');
-        const avatar = profile.avatar_url
-          ? '<div class="avatar"><img src="' + escapeHTML(profile.avatar_url) + '" alt=""></div>'
-          : '<div class="avatar" aria-hidden="true">' + initial + '</div>';
-        const postReactions = reactionRows.filter(row => row.post_id === post.id);
-        const myReaction = postReactions.find(row => row.user_id === currentUser?.id);
-        const postComments = commentRows.filter(row => row.post_id === post.id);
-        const commentMarkup = postComments.map(comment => {
-          const commenter = comment.profiles?.display_name || comment.profiles?.username || 'Member';
-          return '<div class="comment-item"><span class="comment-author">' + escapeHTML(commenter) + '</span>' + escapeHTML(comment.content) + '</div>';
+      feed.innerHTML = activities.map(activity => {
+        const postId=activity.post_id;
+        const author=activity.post_author_display_name||activity.post_author_username||'AREWAVERSE member';
+        const initial=escapeHTML(author.trim().charAt(0).toUpperCase()||'A');
+        const avatar=activity.post_author_avatar_url
+          ? '<div class="avatar"><img src="'+escapeHTML(activity.post_author_avatar_url)+'" alt=""></div>'
+          : '<div class="avatar" aria-hidden="true">'+initial+'</div>';
+        const actor=activity.actor_display_name||activity.actor_username||'AREWAVERSE member';
+        const actorInitial=escapeHTML(actor.trim().charAt(0).toUpperCase()||'A');
+        const actorAvatar=activity.actor_avatar_url
+          ? '<div class="avatar"><img src="'+escapeHTML(activity.actor_avatar_url)+'" alt=""></div>'
+          : '<div class="avatar" aria-hidden="true">'+actorInitial+'</div>';
+        const repostContext=activity.activity_type==='repost'
+          ? '<div class="repost-context">'+actorAvatar+'<strong>'+escapeHTML(actor)+' reposted</strong></div>'
+          : '';
+        const quoteMarkup=activity.activity_type==='repost'&&activity.quote_content
+          ? '<div class="detail"><strong>'+escapeHTML(actor)+' added a comment:</strong><p>'+escapeHTML(activity.quote_content)+'</p></div>'
+          : '';
+        const postReactions=reactionRows.filter(row=>row.post_id===postId);
+        const myReaction=postReactions.find(row=>row.user_id===currentUser?.id);
+        const postComments=commentRows.filter(row=>row.post_id===postId);
+        const commentMarkup=postComments.map(comment=>{
+          const commenter=comment.profiles?.display_name||comment.profiles?.username||'Member';
+          return '<div class="comment-item"><span class="comment-author">'+escapeHTML(commenter)+'</span>'+escapeHTML(comment.content)+'</div>';
         }).join('');
-        return '<article class="post" id="post-' + escapeHTML(post.id) + '" data-post-id="' + escapeHTML(post.id) + '">' +
-          '<div class="author">' + avatar +
-            '<div><div class="name">' + escapeHTML(author) + '</div>' +
-            '<div class="meta">' + escapeHTML(relativeDate(post.created_at)) + '</div></div>' +
-            '<span class="type">' + escapeHTML(post.post_type || 'standard') + '</span>' +
-          '</div>' +
-          '<div class="content">' + escapeHTML(post.content) + '</div>' +
-          (post.location ? '<div class="detail">⌖ ' + escapeHTML(post.location) + '</div>' : '') +
-          (post.mood ? '<div class="detail">Feeling ' + escapeHTML(post.mood) + '</div>' : '') +
-          '<div class="post-actions">' +
-            '<button class="post-action ' + (myReaction ? 'active' : '') + '" type="button" data-action="like" aria-pressed="' + Boolean(myReaction) + '">♥ Like' + (currentUser ? ' · ' + postReactions.length : '') + '</button>' +
-            '<button class="post-action" type="button" data-action="comments">Comment' + (currentUser ? ' · ' + postComments.length : '') + '</button>' +
-            '<button class="post-action" type="button" data-share="' + escapeHTML(post.id) + '">Share</button>' +
-          '</div>' +
-          '<section class="post-comments" hidden>' +
-            '<div class="comment-list">' + (commentMarkup || '<p class="comment-note">' + (currentUser ? 'No comments yet. Start the conversation.' : 'Log in to join the conversation.') + '</p>') + '</div>' +
-            '<form class="comment-form">' +
-              '<input class="comment-input" name="comment" maxlength="3000" required placeholder="Write a comment..." aria-label="Write a comment">' +
-              '<button class="comment-submit" type="submit">Send</button>' +
-            '</form>' +
-          '</section>' +
+        const activityTime=relativeDate(activity.activity_created_at);
+        const dateLabel=activity.activity_type==='repost'
+          ? 'Reposted '+activityTime+' · originally '+relativeDate(activity.post_created_at)
+          : activityTime;
+        return '<article class="post" id="post-'+escapeHTML(postId)+'" data-post-id="'+escapeHTML(postId)+'" data-activity-id="'+escapeHTML(activity.activity_id)+'" data-activity-type="'+escapeHTML(activity.activity_type)+'">'+
+          repostContext+
+          '<div class="author">'+avatar+
+            '<div><div class="name">'+escapeHTML(author)+'</div>'+
+            '<div class="meta">'+escapeHTML(dateLabel)+'</div></div>'+
+            '<span class="type">'+escapeHTML(activity.post_type||'standard')+'</span>'+
+          '</div>'+
+          '<div class="content">'+escapeHTML(activity.content)+'</div>'+
+          (activity.location?'<div class="detail">⌖ '+escapeHTML(activity.location)+'</div>':'')+
+          (activity.mood?'<div class="detail">Feeling '+escapeHTML(activity.mood)+'</div>':'')+
+          quoteMarkup+
+          '<div class="post-actions">'+
+            '<button class="post-action '+(myReaction?'active':'')+'" type="button" data-action="like" aria-pressed="'+Boolean(myReaction)+'">♥ Like'+(currentUser?' · '+postReactions.length:'')+'</button>'+
+            '<button class="post-action" type="button" data-action="comments">Comment'+(currentUser?' · '+postComments.length:'')+'</button>'+
+            '<button class="post-action" type="button" data-share="'+escapeHTML(postId)+'">Share</button>'+
+          '</div>'+
+          '<section class="post-comments" hidden>'+
+            '<div class="comment-list">'+(commentMarkup||'<p class="comment-note">'+(currentUser?'No comments yet. Start the conversation.':'Log in to join the conversation.')+'</p>')+'</div>'+
+            '<form class="comment-form">'+
+              '<input class="comment-input" name="comment" maxlength="3000" required placeholder="Write a comment..." aria-label="Write a comment">'+
+              '<button class="comment-submit" type="submit">Send</button>'+
+            '</form>'+
+          '</section>'+
         '</article>';
       }).join('');
 
