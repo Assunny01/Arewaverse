@@ -1885,7 +1885,13 @@ async function savePostReaction(card,button,reactionType,toggleSame){
     if(lookupError) throw lookupError;
     let nextType=reactionType,delta=0,result;
     if(existing && toggleSame && existing.reaction_type===reactionType){result=await supabase.from('post_reactions').delete().eq('id',existing.id);nextType=null;delta=-1;}
-    else if(existing){result=await supabase.from('post_reactions').update({reaction_type:reactionType}).eq('id',existing.id);}
+    else if(existing){
+      // The current DEV RLS allows members to delete and insert their own
+      // reactions, but has no UPDATE policy. Replace through the allowed path.
+      result=await supabase.from('post_reactions').delete().eq('id',existing.id).eq('user_id',user.id);
+      if(result.error) throw result.error;
+      result=await supabase.from('post_reactions').insert({post_id:postId,user_id:user.id,reaction_type:reactionType});
+    }
     else{result=await supabase.from('post_reactions').insert({post_id:postId,user_id:user.id,reaction_type:reactionType});delta=1;}
     if(result.error) throw result.error;
     const count=Number((button.textContent.match(/(\d+)\s*$/)||[])[1]||0)+delta;
@@ -2001,6 +2007,11 @@ document.getElementById('postModalBackdrop').addEventListener('click',event=>{
   }
 });
 window.addEventListener('popstate',()=>{
+  const storyBackdrop=document.getElementById('storyModalBackdrop');
+  if(storyHistoryEntryActive&&!storyBackdrop.hidden){
+    closeStoryModal(true);
+    return;
+  }
   const backdrop = document.getElementById('postModalBackdrop');
   if(!backdrop.hidden) closePostComposer();
 });
@@ -2326,11 +2337,15 @@ async function loadStories(){
     list.removeAttribute('aria-busy');
   }
 }
-function closeStoryModal(){
+let storyHistoryEntryActive=false;
+function closeStoryModal(fromPopState=false){
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
   const returnTarget=storyModalReturnFocus;
   storyModalReturnFocus=null;
+  const shouldReturn=storyHistoryEntryActive&&!fromPopState;
+  storyHistoryEntryActive=false;
+  if(shouldReturn)window.history.back();
   if(returnTarget?.isConnected)returnTarget.focus();
 }
 async function openStory(storyId){
@@ -2339,7 +2354,10 @@ async function openStory(storyId){
   if(new Date(story.expires_at).getTime()<=Date.now()){
     await loadStories();return;
   }
+  if(!document.getElementById('storyModalBackdrop').hidden) closeStoryModal();
   storyModalReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  window.history.pushState({...window.history.state,arewaverseStory:true},'',window.location.href);
+  storyHistoryEntryActive=true;
   activeStoryId=storyId;
   const body=document.getElementById('storyModalBody');
   const title=document.getElementById('storyModalTitle');
