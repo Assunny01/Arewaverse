@@ -844,6 +844,15 @@ button{font-family:inherit;cursor:pointer}
 .global-search-results{display:none;padding:0}
 .global-search-results.active{display:block}
 .global-search-hint{padding:13px 4px;color:var(--muted);font-size:13px}
+.search-history-heading{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 5px}
+.search-history-heading h3{margin:0;font-size:14px}
+.search-history-heading button{border:0;background:transparent;color:var(--gold);font-size:12px;cursor:pointer}
+.search-history-row{display:flex;align-items:center;gap:8px}
+.search-history-term{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:10px 4px;border:0;background:transparent;color:var(--white);text-align:left;cursor:pointer}
+.search-history-term span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search-history-remove{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:20px;cursor:pointer}
+.search-history-remove:hover{background:rgba(234,240,248,.08);color:var(--white)}
+
 .global-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:13px 10px;border:0;border-bottom:1px solid rgba(234,240,248,.07);background:transparent;color:var(--white);text-align:left;text-decoration:none}
 .global-search-result:hover,.global-search-result:focus-visible{background:rgba(234,240,248,.07);outline:none}
 .global-search-avatar{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#173B63;color:var(--gold);font-weight:750}
@@ -984,6 +993,10 @@ button{font-family:inherit;cursor:pointer}
         <button class="global-search-suggestion" type="button" data-search-term="Education"><span class="suggestion-icon">⌕</span><span>Education</span></button>
         <button class="global-search-suggestion" type="button" data-search-term="Arewa culture"><span class="suggestion-icon">⌕</span><span>Arewa culture</span></button>
         <button class="global-search-suggestion" type="button" data-search-term="Business"><span class="suggestion-icon">⌕</span><span>Business</span></button>
+      </section>
+      <section class="global-search-section" id="searchHistorySection" hidden>
+        <div class="search-history-heading"><h3>Recent searches</h3><button type="button" id="clearSearchHistory">Clear</button></div>
+        <div id="searchHistoryList"></div>
       </section>
       <section class="global-search-section">
         <h3>Explore AREWAVERSE</h3>
@@ -2483,12 +2496,53 @@ const globalSearchDiscover=document.getElementById('globalSearchDiscover');
 const globalSearchResults=document.getElementById('globalSearchResults');
 let globalSearchTimer=null;
 let globalSearchRequest=0;
+const SEARCH_HISTORY_KEY='arewaverse_search_history_v1';
+function getSearchHistory(){
+  try{
+    const value=JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY)||'[]');
+    return Array.isArray(value)?value.filter(item=>typeof item==='string').slice(0,8):[];
+  }catch(_){return [];}
+}
+function renderGlobalSearchHistory(){
+  const section=document.getElementById('searchHistorySection');
+  const list=document.getElementById('searchHistoryList');
+  if(!section||!list)return;
+  const history=getSearchHistory();
+  section.hidden=history.length===0;
+  list.replaceChildren();
+  history.forEach(term=>{
+    const row=document.createElement('div');row.className='search-history-row';
+    const button=document.createElement('button');button.type='button';button.className='search-history-term';
+    const icon=document.createElement('span');icon.className='suggestion-icon';icon.textContent='◷';
+    const label=document.createElement('span');label.textContent=term;
+    button.append(icon,label);button.addEventListener('click',()=>{
+      globalSearchOverlayInput.value=term;
+      runGlobalMemberSearch(term);
+    });
+    const remove=document.createElement('button');remove.type='button';remove.className='search-history-remove';remove.textContent='×';remove.setAttribute('aria-label','Remove '+term+' from search history');
+    remove.addEventListener('click',()=>{
+      try{localStorage.setItem(SEARCH_HISTORY_KEY,JSON.stringify(getSearchHistory().filter(item=>item!==term)));}catch(_){}
+      renderGlobalSearchHistory();
+    });
+    row.append(button,remove);list.appendChild(row);
+  });
+}
+function saveGlobalSearchHistory(term){
+  const value=String(term||'').trim();
+  if(value.length<2)return;
+  try{
+    const next=[value,...getSearchHistory().filter(item=>item.toLocaleLowerCase()!==value.toLocaleLowerCase())].slice(0,8);
+    localStorage.setItem(SEARCH_HISTORY_KEY,JSON.stringify(next));
+  }catch(_){}
+  renderGlobalSearchHistory();
+}
 function openGlobalSearch(){
   if(!globalSearchOverlay||!globalSearchOverlayInput)return;
   globalSearchOverlay.hidden=false;
   document.body.style.overflow='hidden';
   globalSearchOverlayInput.value=globalSearchInput?.value||'';
   globalSearchDiscover.hidden=!!globalSearchOverlayInput.value.trim();
+  renderGlobalSearchHistory();
   globalSearchResults.classList.toggle('active',!!globalSearchOverlayInput.value.trim());
   globalSearchOverlayInput.focus();
   if(globalSearchOverlayInput.value.trim())runGlobalMemberSearch(globalSearchOverlayInput.value.trim());
@@ -2606,6 +2660,7 @@ async function runGlobalMemberSearch(query){
       hashtags=hashtags.filter(tag=>tag.toLocaleLowerCase()===safeQuery.toLocaleLowerCase());
     }
     renderGlobalSearchResults(peopleResult.data||[],uniquePosts.slice(0,12),hashtags.slice(0,8));
+    saveGlobalSearchHistory(rawQuery);
   }catch(error){
     if(request!==globalSearchRequest)return;
     console.error('Global search failed:',error);
@@ -2619,10 +2674,14 @@ globalSearchOverlayInput?.addEventListener('input',()=>{
   clearTimeout(globalSearchTimer);
   const query=globalSearchOverlayInput.value.trim();
   globalSearchDiscover.hidden=!!query;
-  if(!query){globalSearchResults.classList.remove('active');globalSearchResults.innerHTML='';return;}
+  if(!query){globalSearchResults.classList.remove('active');globalSearchResults.innerHTML='';renderGlobalSearchHistory();return;}
   globalSearchTimer=setTimeout(()=>runGlobalMemberSearch(query),250);
 });
 document.getElementById('globalSearchBack')?.addEventListener('click',closeGlobalSearch);
+document.getElementById('clearSearchHistory')?.addEventListener('click',()=>{
+  try{localStorage.removeItem(SEARCH_HISTORY_KEY);}catch(_){}
+  renderGlobalSearchHistory();
+});
 document.querySelectorAll('.global-search-suggestion').forEach(button=>{
   button.addEventListener('click',()=>{
     const term=button.dataset.searchTerm||'';
