@@ -1615,6 +1615,10 @@ async function saveComposerPost(status){
   const message=document.getElementById('composerReview').hidden?document.getElementById('composerMessage'):document.getElementById('reviewMessage');
   const content=contentInput.value.trim();
 
+  if(status==='draft'&&selectedPostMedia.length){
+    message.textContent='Publish this contribution to upload its photos or videos. Media attachments are not included in saved drafts yet.';
+    return;
+  }
   if(!content&&!selectedPostMedia.length){message.textContent='Write something or attach a photo/video before saving or publishing.';contentInput.focus();return;}
   if(content.length>5000){message.textContent='Your post is too long. Please keep it under 5,000 characters.';return;}
 
@@ -1710,7 +1714,12 @@ function addPostMedia(files){
   const message=document.getElementById('composerMessage');
   const incoming=[...files].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/'));
   if(!incoming.length)return;
-  for(const file of incoming){
+  const newFiles=incoming.filter(file=>!selectedPostMedia.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified));
+  if(selectedPostMedia.length+newFiles.length>4){
+    message.textContent='A post can contain a maximum of 4 photos/videos.';
+    return;
+  }
+  for(const file of newFiles){
     const max=file.type.startsWith('image/')?5*1024*1024:50*1024*1024;
     const allowed=file.type.startsWith('image/')
       ? ['image/jpeg','image/png','image/webp']
@@ -1718,10 +1727,7 @@ function addPostMedia(files){
     if(!allowed.includes(file.type)){message.textContent='Unsupported media format: '+file.name;return;}
     if(file.size>max){message.textContent=file.name+' exceeds the '+(max/1048576)+' MB limit.';return;}
   }
-  incoming.forEach(file=>{
-    const duplicate=selectedPostMedia.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified);
-    if(!duplicate&&selectedPostMedia.length<4)selectedPostMedia.push({file,url:URL.createObjectURL(file)});
-  });
+  newFiles.forEach(file=>selectedPostMedia.push({file,url:URL.createObjectURL(file)}));
   renderPostMediaPreview('postMediaPreview');
   renderPostMediaPreview('reviewMediaPreview',false);
   const hasMedia=selectedPostMedia.length>0;
