@@ -613,24 +613,28 @@ editForm.addEventListener('submit', saveProfileChanges);
 
 async function loadProfile() {
   const status = document.getElementById('status');
+  const requestedProfileId = new URLSearchParams(window.location.search).get('user_id');
 
   try {
     status.textContent = 'Checking your AREWAVERSE session...';
     const { data: { session }, error: authError } =
       await supabase.auth.getSession();
     const user = session?.user || null;
+    if (authError) throw authError;
 
-  if (authError || !user) {
-    status.textContent = 'Your session is not available on this preview. Please sign in again.';
-    return;
-  }
+    // A public member profile can be opened by a visitor; the signed-in
+    // account is still used only to determine ownership and permitted actions.
+    if (!user && !requestedProfileId) {
+      window.location.href = 'login.html';
+      return;
+    }
 
-  status.textContent = 'Loading your profile information...';
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at')
-    .eq('id', user.id)
-    .single();
+    status.textContent = 'Loading member profile information...';
+    let profileQuery = supabase
+      .from('profiles')
+      .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at');
+    profileQuery = profileQuery.eq('id', requestedProfileId || user.id);
+    const { data: profile, error } = await profileQuery.single();
 
   if (error || !profile) {
     console.error('Profile record lookup failed:', error);
@@ -639,7 +643,11 @@ async function loadProfile() {
   }
 
   currentProfile = profile;
-  currentUserId = user.id;
+  currentUserId = user?.id || null;
+  const isOwnProfile = Boolean(currentUserId && currentUserId === profile.id);
+  document.getElementById('profileMenuTrigger').hidden = !isOwnProfile;
+  document.getElementById('profileMenu').hidden = true;
+  document.getElementById('editProfileModal').hidden = true;
 
   const name =
     profile.display_name || 'AREWAVERSE Member';
@@ -680,7 +688,7 @@ async function loadProfile() {
     showAvatarFallback();
   }
 
-  status.textContent = 'Profile loaded successfully.';
+  status.textContent = isOwnProfile ? 'Profile loaded successfully.' : 'Member profile loaded successfully.';
 
   const escapeProfileText = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
