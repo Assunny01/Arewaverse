@@ -936,9 +936,9 @@ button{font-family:inherit;cursor:pointer}
           <label for="storyCreateType">Story type</label>
           <select id="storyCreateType">
             <option value="text">Text</option>
-            <option value="image">Photo</option>
-            <option value="video">Video</option>
-            <option value="music">Music</option>
+            <option value="image" disabled>Photo — coming later</option>
+            <option value="video" disabled>Video — coming later</option>
+            <option value="music" disabled>Music — coming later</option>
           </select>
           <div id="storyTextFields">
             <label for="storyCreateContent">Your Story</label>
@@ -952,7 +952,7 @@ button{font-family:inherit;cursor:pointer}
           <label for="storyCreateVisibility">Who can see it?</label>
           <select id="storyCreateVisibility"><option value="public">Public — everyone</option><option value="members">Members — signed-in members</option></select>
           <div class="story-modal-actions"><button class="story-small-button" id="cancelStoryCreate" type="button">Cancel</button><button class="story-create-button" id="publishStoryButton" type="submit">Publish Story</button></div>
-          <p class="story-modal-note">Your Story expires automatically after 24 hours. It is permanently deleted after expiry.</p>
+          <p class="story-modal-note">Text Stories are available now. Photo, video and music Stories will be enabled after AREWAVERSE has a confirmed media-storage solution. Your Story expires automatically after 24 hours.</p>
         </form>
       </section>
     </div>
@@ -2414,6 +2414,10 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
   const visibility=document.getElementById('storyCreateVisibility').value;
   const file=document.getElementById('storyMediaFile').files?.[0]||null;
   if(type==='text'&&!content){alert('A Story cannot be empty.');return;}
+  if(type!=='text'){
+    alert('Photo, video and music Stories are temporarily unavailable until AREWAVERSE has a confirmed media-storage solution.');
+    return;
+  }
   if(type!=='text'){
     const rule=STORY_MEDIA_RULES[type];
     if(!file){alert('Choose a '+rule.label.toLowerCase()+' file first.');return;}
