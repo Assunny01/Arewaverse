@@ -1426,7 +1426,7 @@ function attachMentionBox(input){
   input.addEventListener('input',async()=>{
     const caret=input.selectionStart??input.value.length;
     const before=input.value.slice(0,caret);
-    const match=before.match(/(^|\\s)@([A-Za-z0-9_]{1,20})$/);
+    const match=before.match(/(^|\s)@([A-Za-z0-9_]{1,20})$/);
     if(!match||!match[2]){box.hidden=true;box.replaceChildren();return;}
     const seq=++request,token=match[2];
     try{
