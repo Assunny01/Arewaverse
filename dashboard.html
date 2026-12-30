@@ -1762,18 +1762,19 @@ async function uploadPostMedia(postId,userId){
       const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
       const path=userId+'/'+postId+'/'+crypto.randomUUID()+'.'+extension;
       const mediaType=file.type.startsWith('image/')?'image':'video';
-      const {data:record,error:recordError}=await supabase.from('post_media').insert({
-        post_id:postId,author_id:userId,storage_path:path,media_type:mediaType,
+      const mediaId=crypto.randomUUID();
+      const {error:recordError}=await supabase.from('post_media').insert({
+        id:mediaId,post_id:postId,author_id:userId,storage_path:path,media_type:mediaType,
         mime_type:file.type,file_size:file.size,sort_order:index,upload_status:'pending'
-      }).select('id').single();
-      if(recordError)throw recordError;
-      createdIds.push(record.id);
+      });
+      if(recordError)throw new Error('Post media record insert failed: '+recordError.message);
+      createdIds.push(mediaId);
       const {error:uploadError}=await supabase.storage.from('story-media').upload(path,file,{
         cacheControl:'3600',upsert:false,contentType:file.type
       });
       if(uploadError)throw uploadError;
       uploadedPaths.push(path);
-      const {error:readyError}=await supabase.from('post_media').update({upload_status:'ready'}).eq('id',record.id).eq('author_id',userId);
+      const {error:readyError}=await supabase.from('post_media').update({upload_status:'ready'}).eq('id',mediaId).eq('author_id',userId);
       if(readyError)throw readyError;
     }
   }catch(error){
