@@ -2497,10 +2497,12 @@ function closeGlobalSearch(){
   globalSearchOverlay.hidden=true;
   document.body.style.overflow='';
   globalSearchResults.classList.remove('active');
+  globalSearchResults.hidden=true;
   globalSearchOverlayInput.value='';
   if(globalSearchInput)globalSearchInput.value='';
 }
 function showGlobalSearchMessage(message){
+  globalSearchResults.hidden=false;
   globalSearchResults.innerHTML='';
   const item=document.createElement('div');
   item.className='global-search-hint';
@@ -2509,6 +2511,7 @@ function showGlobalSearchMessage(message){
   globalSearchResults.classList.add('active');
 }
 function renderGlobalSearchResults(members,posts){
+  globalSearchResults.hidden=false;
   globalSearchResults.innerHTML='';
   if(!members.length&&!posts.length){showGlobalSearchMessage('No people or posts found. Try another search.');return;}
   if(members.length){
