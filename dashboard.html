@@ -856,6 +856,17 @@ button{font-family:inherit;cursor:pointer}
 @media(prefers-reduced-motion:reduce){
   .mobile-nav a,.topbar .search-box{transition:none}
 }
+.public-visitor .composer-launcher,
+.public-visitor #postModalBackdrop,
+.public-visitor #createStoryButton,
+.public-visitor .left-column,
+.public-visitor .right-column,
+.public-visitor #motionMenuBtn,
+.public-visitor #notificationsBtn{display:none!important}
+.public-visitor .layout{grid-template-columns:minmax(0,820px);justify-content:center}
+.public-visitor .logout-button{display:none!important}
+.public-visitor #publicAuthLink{display:inline-flex!important}
+.public-auth-link{display:none;color:var(--gold);font-size:12px;font-weight:700}
 </style>
 </head>
 
@@ -894,6 +905,7 @@ button{font-family:inherit;cursor:pointer}
   <button class="icon-button notification-button" id="notificationsBtn" type="button" aria-label="Notifications">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
   </button>
+  <a class="public-auth-link" id="publicAuthLink" href="login.html" hidden>Log in / Sign up</a>
   <button class="logout-button" id="logoutBtn" type="button">Logout</button>
 </header>
 
@@ -1222,39 +1234,39 @@ async function loadDashboard(){
 
   const {data:{user}, error} = await supabase.auth.getUser();
   currentUserId = user?.id || null;
-  if(error || !user){
-    window.location.href = 'login.html';
-    return;
-  }
-
-  // Start Stories immediately after authentication. Profile and draft lookups
-  // must never keep the Stories row stuck on its initial loading state.
+  const isPublicVisitor = !currentUserId;
+  document.body.classList.toggle('public-visitor',isPublicVisitor);
+  const logoutButton=document.getElementById('logoutBtn');
+  if(logoutButton) logoutButton.hidden=isPublicVisitor;
+  const authLink=document.getElementById('publicAuthLink');
+  if(authLink) authLink.hidden=!isPublicVisitor;
   const storiesPromise = loadStories();
 
-  const {data:profile} = await supabase
-    .from('profiles')
-    .select('username, display_name, avatar_url')
-    .eq('id', user.id)
-    .single();
-  const name =
-    profile?.display_name ||
-    user.email ||
-    'Member';
+  if(user){
+    const {data:profile} = await supabase
+      .from('profiles')
+      .select('username, display_name, avatar_url')
+      .eq('id', user.id)
+      .single();
+    const name=profile?.display_name||user.email||'Member';
+    const username=profile?.username||'member';
+    const photo=profile?.avatar_url||'';
+    showAvatar(document.getElementById('topAvatar'),name,photo);
+    showAvatar(document.getElementById('composerAvatar'),name,photo);
+    showAvatar(document.getElementById('drawerAvatar'),name,photo);
+    document.getElementById('drawerName').textContent=name;
+    document.getElementById('drawerUsername').textContent='@'+username;
+    await loadSavedDraft();
+  }else{
+    const guestName='AREWAVERSE visitor';
+    showAvatar(document.getElementById('topAvatar'),guestName,'');
+    showAvatar(document.getElementById('composerAvatar'),guestName,'');
+    showAvatar(document.getElementById('drawerAvatar'),guestName,'');
+    document.getElementById('drawerName').textContent=guestName;
+    document.getElementById('drawerUsername').textContent='Public access';
+  }
 
-  const username =
-    profile?.username ||
-    'member';
-
-  const photo = profile?.avatar_url || '';
-
-  showAvatar(document.getElementById('topAvatar'), name, photo);
-  showAvatar(document.getElementById('composerAvatar'), name, photo);
-  showAvatar(document.getElementById('drawerAvatar'), name, photo);
-  document.getElementById('drawerName').textContent = name;
-  document.getElementById('drawerUsername').textContent = '@' + username;
-
-  // Stories is already loading independently; draft lookup cannot block it.
-  await loadSavedDraft();
+  // Public visitors can browse; member-only actions remain authenticated.
   const feedAndStories=await Promise.allSettled([loadFeed(),storiesPromise]);
   if(feedAndStories[0].status==='rejected'){
     console.error('Feed failed to initialize:',feedAndStories[0].reason);
@@ -1396,16 +1408,21 @@ async function loadFeed(append = false){
   feedCursor = {activity_created_at:lastActivity.activity_created_at,activity_id:lastActivity.activity_id};
 
   const postIds = [...new Set(activities.map(activity => activity.post_id))];
-  const {data:repostRows,error:repostError}=await supabase.from('post_reposts')
-    .select('id,post_id,user_id,quote_content,created_at,profiles(display_name,username)')
+  const repostQuery=supabase.from('post_reposts')
+    .select('id,post_id,user_id,quote_content,created_at')
     .in('post_id',postIds).order('created_at',{ascending:false});
-  if(repostError) console.warn('Reposts are unavailable until the Feed migration is applied:',repostError);
-  const reposts=repostRows||[];
-
-  const [{data:reactionRows,error:reactionError},modernComments] = await Promise.all([
-    supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
-    supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
+  const [{data:repostRows,error:repostError},interactionResults] = await Promise.all([
+    repostQuery,
+    currentUserId ? Promise.all([
+      supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
+      supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
+    ]) : Promise.resolve(null)
   ]);
+  if(repostError) console.warn('Reposts could not be loaded:',repostError);
+  const reposts=repostRows||[];
+  const reactionRows=interactionResults?.[0]?.data||[];
+  const reactionError=interactionResults?.[0]?.error||null;
+  const modernComments=interactionResults?.[1]||{data:[],error:null};
   // Backward compatibility: keep ordinary comments visible before the dev migration is applied.
   let commentRows=modernComments.data;
   let commentError=modernComments.error;
@@ -2085,7 +2102,7 @@ document.getElementById('postContent').addEventListener('keydown',event=>{
   }
 });
 
-document.getElementById('logoutBtn').addEventListener('click', async()=>{
+document.getElementById('logoutBtn')?.addEventListener('click', async()=>{
   await supabase.auth.signOut();
   window.location.href = 'login.html';
 });
@@ -2243,7 +2260,7 @@ async function loadStories(){
   let queryTimer;
   try{
     const query=supabase.from('stories')
-      .select('id,author_id,story_type,content,media_path,visibility,upload_status,created_at,expires_at,profiles(display_name,username,avatar_url)')
+      .select('id,author_id,story_type,content,media_path,visibility,upload_status,created_at,expires_at')
       .eq('upload_status','ready')
       .is('archived_at',null)
       .gt('expires_at',new Date().toISOString())
@@ -2254,10 +2271,19 @@ async function loadStories(){
     ]);
     const {data,error}=result;
     if(error)throw error;
-  storyCache.clear();
-  (data||[]).forEach(story=>storyCache.set(story.id,story));
   const stories=data||[];
-  const addStoryTile='<button class="story-add-tile" id="createStoryButton" type="button" aria-label="Create a Story"><span class="story-avatar story-add-avatar" aria-hidden="true">＋</span><span class="story-tile-name">Your story</span></button>';
+  const storyAuthorIds=[...new Set(stories.map(story=>story.author_id).filter(Boolean))];
+  let storyProfiles={};
+  if(storyAuthorIds.length){
+    const {data:profiles,error:profileError}=await supabase.from('public_profiles')
+      .select('id,username,display_name,avatar_url').in('id',storyAuthorIds);
+    if(profileError) console.warn('Public Story profiles unavailable:',profileError);
+    else storyProfiles=Object.fromEntries((profiles||[]).map(profile=>[profile.id,profile]));
+  }
+  stories.forEach(story=>{story.profiles=storyProfiles[story.author_id]||null;});
+  storyCache.clear();
+  stories.forEach(story=>storyCache.set(story.id,story));
+  const addStoryTile=currentUserId?'<button class="story-add-tile" id="createStoryButton" type="button" aria-label="Create a Story"><span class="story-avatar story-add-avatar" aria-hidden="true">＋</span><span class="story-tile-name">Your story</span></button>':'';
   if(!stories.length){
     list.innerHTML=addStoryTile+'<p class="story-empty">No stories yet.</p>';
     const createTile=list.querySelector('#createStoryButton');
