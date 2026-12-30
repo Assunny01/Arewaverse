@@ -753,6 +753,13 @@ button{font-family:inherit;cursor:pointer}
 .story-list{display:flex;align-items:flex-start;gap:13px;overflow-x:auto;padding:3px 1px 7px;scrollbar-width:thin}
 .story-add-tile,.story-tile{flex:0 0 68px;width:68px;min-height:86px;border:0;background:transparent;padding:0;text-align:center;color:var(--white);display:flex;flex-direction:column;align-items:center;gap:6px}
 .story-tile{cursor:pointer}
+.story-tile .story-avatar{outline:2px solid #6E91C0;outline-offset:2px}
+.story-tile.own .story-avatar{outline-color:var(--gold)}
+.story-progress{display:flex;gap:4px;margin:14px 0 10px}
+.story-progress-segment{height:3px;flex:1;border-radius:5px;background:#34465c}
+.story-progress-segment.seen{background:var(--gold)}
+.story-sequence-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--muted);font-size:11px}
+.story-sequence-nav button:disabled{opacity:.35;cursor:not-allowed}
 .story-avatar{position:relative;width:60px;height:60px;flex:0 0 60px;border-radius:50%;display:grid;place-items:center;background:#173B63;border:2px solid var(--gold);color:var(--gold);font-weight:bold;font-size:19px;overflow:hidden}
 .story-tile:not(.own) .story-avatar{border-color:#6E91C0}
 .story-add-avatar{border:2px dashed var(--gold);background:#0B1B30;font-size:28px;line-height:1}
@@ -1332,17 +1339,7 @@ function renderPostText(value){
 function formatPostDate(value){
   const date = new Date(value);
   if(Number.isNaN(date.getTime())) return '';
-  const elapsed = Math.max(0,Date.now()-date.getTime());
-  const minutes = Math.floor(elapsed/60000);
-  const hours = Math.floor(elapsed/3600000);
-  const days = Math.floor(elapsed/86400000);
-  const weeks = Math.floor(elapsed/604800000);
-  if(minutes < 1) return 'Just now';
-  if(minutes < 60) return minutes + 'm ago';
-  if(hours < 24) return hours + 'h ago';
-  if(days < 7) return days + 'd ago';
-  if(weeks < 4) return weeks + (weeks === 1 ? ' week ago' : ' weeks ago');
-  return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined});
+  return date.toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
 }
 
 const validFeedCategories = ['all','article','project'];
@@ -2505,6 +2502,7 @@ async function loadStories(){
   stories.forEach(story=>{story.profiles=storyProfiles[story.author_id]||null;});
   storyCache.clear();
   stories.forEach(story=>storyCache.set(story.id,story));
+  const groups=[...stories.reduce((map,story)=>{if(!map.has(story.author_id))map.set(story.author_id,[]);map.get(story.author_id).push(story);return map;},new Map()).entries()];
   const addStoryTile=currentUserId?'<button class="story-add-tile" id="createStoryButton" type="button" aria-label="Create a Story"><span class="story-avatar story-add-avatar" aria-hidden="true">＋</span><span class="story-tile-name">Your story</span></button>':'';
   if(!stories.length){
     list.innerHTML=addStoryTile+'<p class="story-empty">No stories yet.</p>';
@@ -2512,16 +2510,15 @@ async function loadStories(){
     if(createTile)createTile.addEventListener('click',openStoryComposer);
     return;
   }
-  list.innerHTML=addStoryTile+stories.map(story=>{
-    const name=storyAuthorName(story);
+  list.innerHTML=addStoryTile+groups.map(([authorId,items])=>{
+    const story=items[0],name=storyAuthorName(story);
     const initial=escapeText(name.trim().charAt(0).toUpperCase()||'A');
-    const isOwn=story.author_id===currentUserId;
-    const remainingMs=new Date(story.expires_at).getTime()-Date.now();
-    const expiry=remainingMs<=0?'Expired':remainingMs<3600000?Math.max(1,Math.ceil(remainingMs/60000))+'m left':remainingMs<86400000?Math.ceil(remainingMs/3600000)+'h left':'Active';
-    return '<button class="story-tile '+(isOwn?'own':'')+'" type="button" data-open-story="'+escapeText(story.id)+'">'+
+    const isOwn=authorId===currentUserId;
+    const latest=items[0];
+    return '<button class="story-tile '+(isOwn?'own':'')+'" type="button" data-open-story-author="'+escapeText(authorId)+'" aria-label="View '+escapeText(name)+' stories, '+items.length+' available">'+
       '<span class="story-avatar">'+(typeof story.profiles?.avatar_url==='string' && /^https:\/\//i.test(story.profiles.avatar_url) ? '<img src="'+escapeText(story.profiles.avatar_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : initial)+'</span>'+
-      '<span class="story-tile-name">'+escapeText(name)+'</span>'+
-      '<span class="story-tile-meta">'+escapeText(expiry)+'</span>'+
+      '<span class="story-tile-name">'+escapeText(isOwn?'Your story':name)+'</span>'+
+      '<span class="story-tile-meta">'+items.length+' '+(items.length===1?'story':'stories')+'</span>'+
       '</button>';
   }).join('');
   const createTile=list.querySelector('#createStoryButton');
@@ -2536,9 +2533,13 @@ async function loadStories(){
   }
 }
 let storyHistoryEntryActive=false;
+let activeStorySequence=[];
+let activeStorySequenceIndex=0;
 function closeStoryModal(fromPopState=false){
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
+  activeStorySequence=[];
+  activeStorySequenceIndex=0;
   const returnTarget=storyModalReturnFocus;
   storyModalReturnFocus=null;
   const shouldReturn=storyHistoryEntryActive&&!fromPopState;
@@ -2546,13 +2547,15 @@ function closeStoryModal(fromPopState=false){
   if(shouldReturn)window.history.back();
   if(returnTarget?.isConnected)returnTarget.focus();
 }
-async function openStory(storyId){
+async function openStory(storyId,sequence=null){
   const story=storyCache.get(storyId);
   if(!story)return;
   if(new Date(story.expires_at).getTime()<=Date.now()){
     await loadStories();return;
   }
   if(!document.getElementById('storyModalBackdrop').hidden) closeStoryModal();
+  activeStorySequence=Array.isArray(sequence)&&sequence.length?sequence:[storyId];
+  activeStorySequenceIndex=Math.max(0,activeStorySequence.indexOf(storyId));
   storyModalReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   window.history.pushState({...window.history.state,arewaverseStory:true},'',window.location.href);
   storyHistoryEntryActive=true;
@@ -2561,7 +2564,9 @@ async function openStory(storyId){
   const title=document.getElementById('storyModalTitle');
   const own=story.author_id===currentUserId;
   title.textContent=storyAuthorName(story);
-  body.innerHTML='<div class="story-modal-content" id="storyMediaContent">Loading Story…</div>'+
+  body.innerHTML='<div class="story-progress" aria-label="Story progress">'+activeStorySequence.map((id,index)=>'<span class="story-progress-segment '+(index<=activeStorySequenceIndex?'seen':'')+'"></span>').join('')+'</div>'+
+    '<div class="story-sequence-nav"><button class="story-small-button" id="previousStoryButton" type="button" '+(activeStorySequenceIndex===0?'disabled':'')+'>‹</button><span>'+ (activeStorySequenceIndex+1)+' / '+activeStorySequence.length+'</span><button class="story-small-button" id="nextStoryButton" type="button" '+(activeStorySequenceIndex>=activeStorySequence.length-1?'disabled':'')+'>›</button></div>'+
+    '<div class="story-modal-content" id="storyMediaContent">Loading Story…</div>'+
     '<div class="story-modal-note">'+escapeText(story.visibility)+' · '+escapeText(formatPostDate(story.created_at))+' · Expires after 24 hours</div>'+
     '<div class="story-modal-actions">'+
     (!own&&currentUserId?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
@@ -2570,6 +2575,8 @@ async function openStory(storyId){
   document.getElementById('storyModalBackdrop').hidden=false;
   document.getElementById('closeStoryModal')?.focus();
 
+  document.getElementById('previousStoryButton')?.addEventListener('click',()=>{if(activeStorySequenceIndex>0)openStory(activeStorySequence[activeStorySequenceIndex-1],activeStorySequence);});
+  document.getElementById('nextStoryButton')?.addEventListener('click',()=>{if(activeStorySequenceIndex<activeStorySequence.length-1)openStory(activeStorySequence[activeStorySequenceIndex+1],activeStorySequence);});
   const mediaContainer=document.getElementById('storyMediaContent');
   if(story.story_type==='text'){
     mediaContainer.textContent=story.content||'';
@@ -2786,9 +2793,14 @@ document.getElementById('storyModalBackdrop')?.addEventListener('click',event=>{
   if(event.target.id==='storyModalBackdrop')closeStoryModal();
 });
 document.getElementById('storyList')?.addEventListener('click',event=>{
-  const tile=event.target.closest('[data-open-story]');
-  if(tile)openStory(tile.dataset.openStory);
+  const tile=event.target.closest('[data-open-story-author]');
+  if(!tile)return;
+  const sequence=storiesForAuthor(tile.dataset.openStoryAuthor);
+  if(sequence.length)openStory(sequence[0].id,sequence.map(item=>item.id));
 });
+function storiesForAuthor(authorId){
+  return [...storyCache.values()].filter(story=>story.author_id===authorId).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+}
 
 loadDashboard();
 </script>
