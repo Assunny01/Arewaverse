@@ -1350,7 +1350,7 @@ async function loadFeed(append = false){
     feedCursor = null;
     feedHasMore = true;
     feedLoadingMore = false;
-    feed.innerHTML = '<p class="feed-notice">Loading contributions...</p>';
+    if(!feed.querySelector('[data-post-id]')) feed.innerHTML = '<p class="feed-notice">Loading contributions...</p>';
   }else{
     feedLoadingMore = true;
     renderFeedPagination(feed);
@@ -1408,20 +1408,24 @@ async function loadFeed(append = false){
   feedCursor = {activity_created_at:lastActivity.activity_created_at,activity_id:lastActivity.activity_id};
 
   const postIds = [...new Set(activities.map(activity => activity.post_id))];
-  const repostQuery=supabase.from('post_reposts')
-    .select('id,post_id,user_id,quote_content,created_at')
-    .in('post_id',postIds).order('created_at',{ascending:false});
-  const [{data:repostRows,error:repostError},interactionResults] = await Promise.all([
+  const activityReposts=activities.filter(item=>item.activity_type==='repost');
+  const repostQuery=activityReposts.length
+    ? supabase.from('post_reposts').select('id,post_id,user_id,quote_content,created_at').in('id',activityReposts.map(item=>item.activity_id))
+    : Promise.resolve({data:[],error:null});
+  const [{data:repostRows,error:repostError},interactionResults,reactionCountResult] = await Promise.all([
     repostQuery,
     currentUserId ? Promise.all([
       supabase.from('post_reactions').select('post_id,user_id,reaction_type').in('post_id',postIds),
       supabase.from('post_comments').select('id,post_id,parent_comment_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
-    ]) : Promise.resolve(null)
+    ]) : Promise.resolve(null),
+    supabase.from('post_reactions').select('post_id').in('post_id',postIds)
   ]);
   if(repostError) console.warn('Reposts could not be loaded:',repostError);
   const reposts=repostRows||[];
   const reactionRows=interactionResults?.[0]?.data||[];
   const reactionError=interactionResults?.[0]?.error||null;
+  const reactionCountRows=reactionCountResult?.data||[];
+  if(reactionCountResult?.error) console.warn('Public reaction counts unavailable:',reactionCountResult.error);
   const modernComments=interactionResults?.[1]||{data:[],error:null};
   // Backward compatibility: keep ordinary comments visible before the dev migration is applied.
   let commentRows=modernComments.data;
@@ -1479,6 +1483,7 @@ async function loadFeed(append = false){
       ? `<div class="quote-repost"><strong>${escapeText(activityActor)} added a comment</strong><p>${escapeText(activity.quote_content)}</p></div>`
       : '';
     const postReactions = reactions.filter(item => item.post_id === post.id);
+    const reactionCount = reactionCountRows.filter(item=>item.post_id===post.id).length;
     const myReaction = postReactions.find(item => item.user_id === currentUserId);
     const postComments = comments.filter(item => item.post_id === post.id);
     const postReposts=reposts.filter(item=>item.post_id===post.id);
@@ -1530,9 +1535,9 @@ async function loadFeed(append = false){
       ${post.mood ? '<div class="post-mood">Feeling '+escapeText(post.mood)+'</div>' : ''}
       ${quoteMarkup}
       <div class="post-actions">
-        <div class="reaction-wrap"><button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">${myReaction ? ({like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'}[myReaction.reaction_type] || '👍 Like') : '♥ Like'} · ${postReactions.length}</button><div class="reaction-picker" hidden role="group" aria-label="Choose a reaction"><button type="button" data-reaction="like">👍 Like</button><button type="button" data-reaction="love">❤️ Love</button><button type="button" data-reaction="insightful">💡 Insightful</button><button type="button" data-reaction="support">🤝 Support</button></div></div>
-        <button class="post-action ${myRepost?'active':''}" type="button" data-action="repost" aria-pressed="${Boolean(myRepost)}">${myRepost?'↶ Undo Repost':'↻ Repost'} · ${postReposts.length}</button>
-        <button class="post-action" type="button" data-action="quote-repost">Quote</button>
+        <div class="reaction-wrap"><button class="post-action ${myReaction ? 'active' : ''}" type="button" data-action="react" aria-pressed="${Boolean(myReaction)}">${myReaction ? ({like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'}[myReaction.reaction_type] || '👍 Like') : '♥ Like'} · ${reactionCount}</button><div class="reaction-picker" hidden role="group" aria-label="Choose a reaction"><button type="button" data-reaction="like">👍 Like</button><button type="button" data-reaction="love">❤️ Love</button><button type="button" data-reaction="insightful">💡 Insightful</button><button type="button" data-reaction="support">🤝 Support</button></div></div>
+        ${currentUserId ? `<button class="post-action ${myRepost?'active':''}" type="button" data-action="repost" aria-pressed="${Boolean(myRepost)}">${myRepost?'↶ Undo Repost':'↻ Repost'} · ${postReposts.length}</button>
+        <button class="post-action" type="button" data-action="quote-repost">Quote</button>` : ''}
         <button class="post-action" type="button" data-action="toggle-comments">Comments · ${postComments.length}</button>
         <button class="post-action" type="button" data-action="share">Share</button>
       </div>
