@@ -614,11 +614,12 @@ async function loadProfile() {
 
   try {
     status.textContent = 'Checking your AREWAVERSE session...';
-    const { data: { user }, error: authError } =
-      await supabase.auth.getUser();
+    const { data: { session }, error: authError } =
+      await supabase.auth.getSession();
+    const user = session?.user || null;
 
   if (authError || !user) {
-    window.location.href = 'login.html';
+    status.textContent = 'Your session is not available on this preview. Please sign in again.';
     return;
   }
 
@@ -630,8 +631,8 @@ async function loadProfile() {
     .single();
 
   if (error || !profile) {
-    status.textContent =
-      'We could not load your profile. Please try again.';
+    console.error('Profile record lookup failed:', error);
+    status.textContent = 'We could not load your profile: ' + (error?.message || 'No profile record found for this account.');
     return;
   }
 
