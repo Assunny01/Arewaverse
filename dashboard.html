@@ -1837,7 +1837,9 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
           if(error)throw error;
         }
       }
+      const previousScrollY=window.scrollY;
       await loadFeed();
+      window.scrollTo({top:previousScrollY,behavior:'instant'});
     }catch(error){
       console.error('Repost action failed:',error);
       window.alert(error.message||'Could not update this repost. Please try again.');
@@ -1898,11 +1900,11 @@ feedPostsElement.addEventListener('pointerdown',event=>{
     reactionButton.dataset.longPressed='false';
     window.clearTimeout(reactionHoldTimer);
     reactionHoldTimer=window.setTimeout(async()=>{
+      reactionButton.dataset.longPressed='true';
       try{
         const {data:{user},error}=await supabase.auth.getUser();
         if(error) throw error;
         if(!user){window.location.href='login.html';return;}
-        reactionButton.dataset.longPressed='true';
         const picker=reactionButton.parentElement.querySelector('.reaction-picker');
         if(picker)picker.hidden=false;
         if(navigator.vibrate)navigator.vibrate(25);
