@@ -162,6 +162,9 @@ main {
   object-fit: cover;
 }
 
+.member-profile-link{display:flex;align-items:center;gap:13px;min-width:0;color:inherit;text-decoration:none;border-radius:10px}
+.member-profile-link:hover .member-name,.member-profile-link:focus-visible .member-name{color:var(--gold)}
+.member-profile-link:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 .member-name {
   font-size: 16px;
   font-weight: bold;
@@ -267,10 +270,13 @@ footer {
 </footer>
 
 <script>
-const SUPABASE_URL = "https://mchsdzxfwvblpqqqarvz.supabase.co";
-
-const SUPABASE_KEY =
-"sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7";
+const IS_DEV_PREVIEW = window.location.hostname.startsWith('deploy-preview-');
+const SUPABASE_URL = IS_DEV_PREVIEW
+  ? 'https://yiwtgqxyudfdtlsmwgcr.supabase.co'
+  : 'https://mchsdzxfwvblpqqqarvz.supabase.co';
+const SUPABASE_KEY = IS_DEV_PREVIEW
+  ? 'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe'
+  : 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -348,7 +354,12 @@ function createMemberCard(member) {
   username.textContent = "@" + member.username;
 
   identity.append(name, username);
-  top.append(avatar, identity);
+  const profileLink = document.createElement("a");
+  profileLink.className = "member-profile-link";
+  profileLink.href = "profile.html?user_id=" + encodeURIComponent(member.id);
+  profileLink.setAttribute("aria-label", "Open " + displayName + " profile");
+  profileLink.append(avatar, identity);
+  top.append(profileLink);
 
   const bio = document.createElement("p");
   bio.className = "bio";
