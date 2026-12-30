@@ -1345,23 +1345,20 @@ async function loadFeed(append = false){
   }
 
   let query = supabase
-    .from('posts')
-    .select('id, author_id, post_type, content, visibility, location, mood, created_at, profiles(display_name, username, avatar_url)')
-    .eq('status','published')
-    .is('deleted_at',null)
-    .in('visibility',['public','members']);
+    .from('feed_activities')
+    .select('activity_type,activity_id,activity_created_at,post_id,actor_id,quote_content,post_author_id,post_type,content,visibility,location,mood,post_created_at,actor_display_name,actor_username,actor_avatar_url,post_author_display_name,post_author_username,post_author_avatar_url');
 
   if(requestedCategory === 'article' || requestedCategory === 'project'){
     query = query.eq('post_type',requestedCategory);
   }
   if(append && feedCursor){
-    const timestamp = feedCursor.created_at;
-    query = query.or(`created_at.lt.${timestamp},and(created_at.eq.${timestamp},id.lt.${feedCursor.id})`);
+    const timestamp = feedCursor.activity_created_at;
+    query = query.or(`activity_created_at.lt.${timestamp},and(activity_created_at.eq.${timestamp},activity_id.lt.${feedCursor.activity_id})`);
   }
 
   const {data:pageRows,error} = await query
-    .order('created_at',{ascending:false})
-    .order('id',{ascending:false})
+    .order('activity_created_at',{ascending:false})
+    .order('activity_id',{ascending:false})
     .limit(FEED_PAGE_SIZE + 1);
 
   if(requestId !== feedLoadSequence) return;
@@ -1378,11 +1375,11 @@ async function loadFeed(append = false){
   }
 
   const hasExtraRow = (pageRows || []).length > FEED_PAGE_SIZE;
-  const posts = (pageRows || []).slice(0,FEED_PAGE_SIZE);
+  const activities = (pageRows || []).slice(0,FEED_PAGE_SIZE);
   feedHasMore = hasExtraRow;
   feedLoadingMore = false;
 
-  if(posts.length === 0){
+  if(activities.length === 0){
     if(!append){
       feed.innerHTML = `<div class="empty-feed" id="feedEmpty">
         <div class="empty-icon">✧</div>
@@ -1395,10 +1392,10 @@ async function loadFeed(append = false){
     return;
   }
 
-  const lastPost = posts[posts.length - 1];
-  feedCursor = {created_at:lastPost.created_at,id:lastPost.id};
+  const lastActivity = activities[activities.length - 1];
+  feedCursor = {activity_created_at:lastActivity.activity_created_at,activity_id:lastActivity.activity_id};
 
-  const postIds = posts.map(post => post.id);
+  const postIds = [...new Set(activities.map(activity => activity.post_id))];
   const {data:repostRows,error:repostError}=await supabase.from('post_reposts')
     .select('id,post_id,user_id,quote_content,created_at,profiles(display_name,username)')
     .in('post_id',postIds).order('created_at',{ascending:false});
@@ -1433,22 +1430,39 @@ async function loadFeed(append = false){
     if(likeError) console.warn('Comment likes could not load:',likeError);
     else commentLikes=likeRows||[];
   }
-  const postMarkup = posts.map(post => {
-    const profile = post.profiles || {};
-    const author = profile.display_name || profile.username || 'AREWAVERSE member';
+  const postMarkup = activities.map(activity => {
+    const post = {
+      id:activity.post_id,
+      author_id:activity.post_author_id,
+      post_type:activity.post_type,
+      content:activity.content,
+      visibility:activity.visibility,
+      location:activity.location,
+      mood:activity.mood,
+      created_at:activity.post_created_at
+    };
+    const author = activity.post_author_display_name || activity.post_author_username || 'AREWAVERSE member';
     const initial = escapeText(author.trim().charAt(0).toUpperCase() || 'A');
-    const avatar = profile.avatar_url
-      ? `<img class="post-avatar" src="${escapeText(profile.avatar_url)}" alt="">`
+    const avatar = activity.post_author_avatar_url
+      ? `<img class="post-avatar" src="${escapeText(activity.post_author_avatar_url)}" alt="">`
       : `<div class="post-avatar" aria-hidden="true">${initial}</div>`;
+    const activityActor = activity.actor_display_name || activity.actor_username || 'AREWAVERSE member';
+    const actorInitial = escapeText(activityActor.trim().charAt(0).toUpperCase() || 'A');
+    const actorAvatar = activity.actor_avatar_url
+      ? `<img class="post-avatar" src="${escapeText(activity.actor_avatar_url)}" alt="">`
+      : `<div class="post-avatar" aria-hidden="true">${actorInitial}</div>`;
+    const repostContext = activity.activity_type === 'repost'
+      ? `<div class="repost-context">${actorAvatar}<strong>${escapeText(activityActor)} reposted</strong></div>`
+      : '';
+    const activityQuoteMarkup = activity.activity_type === 'repost' && activity.quote_content
+      ? `<div class="quote-repost"><strong>${escapeText(activityActor)} added a comment</strong><p>${escapeText(activity.quote_content)}</p></div>`
+      : '';
     const postReactions = reactions.filter(item => item.post_id === post.id);
     const myReaction = postReactions.find(item => item.user_id === currentUserId);
     const postComments = comments.filter(item => item.post_id === post.id);
     const postReposts=reposts.filter(item=>item.post_id===post.id);
     const myRepost=postReposts.find(item=>item.user_id===currentUserId);
-    const quoteMarkup=postReposts.filter(item=>item.quote_content).map(item=>{
-      const quoteAuthor=item.profiles?.display_name||item.profiles?.username||'Member';
-      return `<div class="quote-repost"><strong>${escapeText(quoteAuthor)} quoted this</strong><p>${escapeText(item.quote_content)}</p></div>`;
-    }).join('');
+    const quoteMarkup=activityQuoteMarkup;
     const postCommentIds = new Set(postComments.map(item=>item.id));
     const renderComment = (comment,depth=0,visited=new Set()) => {
       if(visited.has(comment.id)) return '';
@@ -1479,7 +1493,8 @@ async function loadFeed(append = false){
     const visitedComments = new Set();
     const commentMarkup = roots.map(comment=>renderComment(comment,0,visitedComments)).join('') +
       postComments.filter(item=>!visitedComments.has(item.id)).map(comment=>renderComment(comment,0,visitedComments)).join('');
-    return `<article class="post-card" data-post-id="${escapeText(post.id)}">
+    return `<article class="post-card" data-post-id="${escapeText(post.id)}" data-activity-id="${escapeText(activity.activity_id)}" data-activity-type="${escapeText(activity.activity_type)}">
+      ${repostContext}
       <div class="post-author">
         ${avatar}
         <div>
