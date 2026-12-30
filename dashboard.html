@@ -1454,6 +1454,10 @@ async function loadFeed(append = false){
     const repostContext = activity.activity_type === 'repost'
       ? `<div class="repost-context">${actorAvatar}<strong>${escapeText(activityActor)} reposted</strong></div>`
       : '';
+    const activityDate = formatPostDate(activity.activity_created_at);
+    const postDateLabel = activity.activity_type === 'repost'
+      ? `Reposted ${activityDate} · originally ${formatPostDate(post.created_at)}`
+      : activityDate;
     const activityQuoteMarkup = activity.activity_type === 'repost' && activity.quote_content
       ? `<div class="quote-repost"><strong>${escapeText(activityActor)} added a comment</strong><p>${escapeText(activity.quote_content)}</p></div>`
       : '';
@@ -1499,7 +1503,7 @@ async function loadFeed(append = false){
         ${avatar}
         <div>
           <div class="post-author-name">${escapeText(author)}</div>
-          <div class="post-meta">${escapeText(formatPostDate(post.created_at))}</div>
+          <div class="post-meta">${escapeText(postDateLabel)}</div>
         </div>
         <span class="post-type">${escapeText(post.post_type || 'standard')}</span>
         ${post.author_id === currentUserId ? '<details class="post-menu"><summary aria-label="Post options" title="Post options">⋮</summary><div class="post-menu-panel"><button type="button" data-action="edit-post">Edit</button><button type="button" class="post-delete-action" data-action="delete-post">Delete</button></div></details>' : ''}
