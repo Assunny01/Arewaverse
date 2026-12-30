@@ -333,9 +333,18 @@ button{font-family:inherit;cursor:pointer}
   flex-wrap:wrap;
 }
 .composer-media-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0 60px}
-.composer-media-options .create-option{border:1px solid var(--line);border-radius:9px;padding:9px 12px;opacity:.48;cursor:not-allowed}
+.composer-media-options .create-option{border:1px solid var(--line);border-radius:9px;padding:9px 12px}
 .composer-media-note{margin:7px 0 0 60px;color:var(--muted);font-size:11px;line-height:1.5}
-@media(max-width:650px){.composer-media-options,.composer-media-note{margin-left:0}}
+.post-media-input{display:none!important}
+.post-media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin:12px 0 0 60px}
+.post-media-preview:empty{display:none}
+.post-media-item{position:relative;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#071426}
+.post-media-item img,.post-media-item video{display:block;width:100%;height:112px;object-fit:cover;background:#000}
+.post-media-file{padding:7px;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.post-media-remove{position:absolute;top:5px;right:5px;width:27px;height:27px;border:0;border-radius:50%;background:rgba(0,0,0,.78);color:#fff;font-size:18px}
+.post-media-warning{margin:10px 0 0 60px;padding:10px;border:1px solid rgba(218,181,105,.35);border-radius:9px;color:var(--gold);font-size:11px;line-height:1.5}
+.post-media-warning[hidden]{display:none}
+@media(max-width:650px){.composer-media-options,.composer-media-note,.post-media-preview,.post-media-warning{margin-left:0}}
 .create-option{
   background:transparent;
   border:0;
@@ -1070,12 +1079,18 @@ button{font-family:inherit;cursor:pointer}
         <button class="create-option" id="locationToggleBtn" type="button" aria-expanded="true" aria-controls="locationControls">⌖ Location</button>
       </div>
       <div class="composer-media-options" aria-label="Media attachments">
-        <button class="create-option" type="button" disabled aria-disabled="true">▧ Photo</button>
-        <button class="create-option" type="button" disabled aria-disabled="true">▶ Video</button>
-        <button class="create-option" type="button" disabled aria-disabled="true">◎ Camera</button>
-        <button class="create-option" type="button" disabled aria-disabled="true">▤ Gallery</button>
+        <button class="create-option" id="choosePostPhoto" type="button">▧ Photo</button>
+        <button class="create-option" id="choosePostVideo" type="button">▶ Video</button>
+        <button class="create-option" id="capturePostMedia" type="button">◎ Camera</button>
+        <button class="create-option" id="choosePostGallery" type="button">▤ Gallery</button>
       </div>
-      <p class="composer-media-note" role="note">Photo, video, camera capture and gallery attachments will be enabled when secure media storage is ready. Text posts are available now.</p>
+      <input class="post-media-input" id="postPhotoInput" type="file" accept="image/*" multiple>
+      <input class="post-media-input" id="postVideoInput" type="file" accept="video/*" multiple>
+      <input class="post-media-input" id="postCameraInput" type="file" accept="image/*,video/*" capture="environment">
+      <input class="post-media-input" id="postGalleryInput" type="file" accept="image/*,video/*" multiple>
+      <div class="post-media-preview" id="postMediaPreview" aria-label="Selected media preview"></div>
+      <p class="composer-media-note" role="note">Select photos or videos, or capture them with your device camera. Preview is local only; publishing media is not enabled until secure storage is ready.</p>
+      <p class="post-media-warning" id="postMediaWarning" role="status" hidden>Media preview only: this file has not been uploaded. Remove selected media to publish a text-only post. Your files stay on this device and will be lost if this page is closed.</p>
       <div class="composer-location">
         <div id="locationControls" class="location-controls">
           <input id="postLocation" class="composer-location-input" type="text" maxlength="160" placeholder="Add a place (optional)" aria-label="Post location">
@@ -1097,6 +1112,8 @@ button{font-family:inherit;cursor:pointer}
       <div class="composer-review-card">
         <div class="composer-review-author"><img class="profile-photo" id="reviewAvatar" alt=""><strong id="reviewAuthor">Your contribution</strong></div>
         <p id="reviewContent" class="composer-review-content"></p>
+        <div class="post-media-preview" id="reviewMediaPreview" aria-label="Selected media review"></div>
+        <p class="post-media-warning" id="reviewMediaWarning" role="status" hidden>Media is selected but cannot be published yet. Remove media and return to a text-only post, or wait until secure storage is connected.</p>
         <div id="reviewDetails" class="composer-review-details"></div>
       </div>
       <p class="composer-review-note">Your contribution is ready. Choose whether to save it privately or publish it to AREWAVERSE.</p>
@@ -1201,6 +1218,8 @@ const SUPABASE_KEY = IS_DEV_PREVIEW
 
 let currentUserId = null;
 let activeDraftId = null;
+// Local-only media selection. Files stay in this browser session until Storage is approved.
+let selectedPostMedia = [];
 
 const supabase = createClient(
   SUPABASE_URL,
@@ -1572,6 +1591,10 @@ async function saveComposerPost(status){
   const message=document.getElementById('composerReview').hidden?document.getElementById('composerMessage'):document.getElementById('reviewMessage');
   const content=contentInput.value.trim();
 
+  if(selectedPostMedia.length){
+    message.textContent='Media upload is not available yet. Remove selected media to save or publish a text-only post.';
+    return;
+  }
   if(!content){message.textContent='Write something before saving or publishing.';contentInput.focus();return;}
   if(content.length>5000){message.textContent='Your post is too long. Please keep it under 5,000 characters.';return;}
 
@@ -1611,6 +1634,7 @@ async function saveComposerPost(status){
 
     activeDraftId=null;
     contentInput.value='';
+    clearPostMedia();
     typeInput.value='standard';
     visibilityInput.value='public';
     locationInput.value='';
@@ -1630,6 +1654,63 @@ async function saveComposerPost(status){
 }
 function publishPost(){return saveComposerPost('published');}
 function savePostDraft(){return saveComposerPost('draft');}
+
+function renderPostMediaPreview(targetId,allowRemove=true){
+  const target=document.getElementById(targetId);
+  if(!target)return;
+  target.replaceChildren();
+  selectedPostMedia.forEach((item,index)=>{
+    const card=document.createElement('div');
+    card.className='post-media-item';
+    if(item.file.type.startsWith('image/')){
+      const media=document.createElement('img');media.src=item.url;media.alt=item.file.name;card.append(media);
+    }else if(item.file.type.startsWith('video/')){
+      const media=document.createElement('video');media.src=item.url;media.controls=true;media.playsInline=true;media.preload='metadata';card.append(media);
+    }
+    const label=document.createElement('div');label.className='post-media-file';
+    label.textContent=item.file.name+' · '+(item.file.size/1048576).toFixed(1)+' MB';card.append(label);
+    if(allowRemove){
+      const remove=document.createElement('button');remove.type='button';remove.className='post-media-remove';
+      remove.textContent='×';remove.setAttribute('aria-label','Remove '+item.file.name);
+      remove.addEventListener('click',()=>removePostMedia(index));card.append(remove);
+    }
+    target.append(card);
+  });
+}
+function addPostMedia(files){
+  const incoming=[...files].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/'));
+  if(!incoming.length)return;
+  incoming.forEach(file=>{
+    const duplicate=selectedPostMedia.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified);
+    if(!duplicate)selectedPostMedia.push({file,url:URL.createObjectURL(file)});
+  });
+  renderPostMediaPreview('postMediaPreview');
+  document.getElementById('postMediaWarning').hidden=false;
+  document.getElementById('composerMessage').textContent=selectedPostMedia.length+' media item(s) selected for local preview. Upload is not available yet.';
+}
+function removePostMedia(index){
+  const removed=selectedPostMedia.splice(index,1)[0];
+  if(removed)URL.revokeObjectURL(removed.url);
+  renderPostMediaPreview('postMediaPreview');
+  renderPostMediaPreview('reviewMediaPreview',false);
+  const hasMedia=selectedPostMedia.length>0;
+  document.getElementById('postMediaWarning').hidden=!hasMedia;
+  document.getElementById('reviewMediaWarning').hidden=!hasMedia;
+  document.getElementById('createPostBtn').disabled=hasMedia;
+  document.getElementById('saveDraftBtn').disabled=hasMedia;
+  if(!hasMedia)document.getElementById('composerMessage').textContent='All media removed. You can publish this as a text-only post.';
+}
+function clearPostMedia(){
+  selectedPostMedia.forEach(item=>URL.revokeObjectURL(item.url));
+  selectedPostMedia=[];
+  ['postPhotoInput','postVideoInput','postCameraInput','postGalleryInput'].forEach(id=>{const input=document.getElementById(id);if(input)input.value='';});
+  renderPostMediaPreview('postMediaPreview');
+  renderPostMediaPreview('reviewMediaPreview',false);
+  document.getElementById('postMediaWarning').hidden=true;
+  document.getElementById('reviewMediaWarning').hidden=true;
+  document.getElementById('createPostBtn').disabled=false;
+  document.getElementById('saveDraftBtn').disabled=false;
+}
 
 function syncComposerMenuLabels(){
   const mappings=[
@@ -2067,7 +2148,7 @@ composerSettingsToggle.addEventListener('click',()=>{
 });
 function showComposerReview(){
   const content=document.getElementById('postContent').value.trim();
-  if(!content){document.getElementById('composerMessage').textContent='Please write something before continuing.';document.getElementById('postContent').focus();return;}
+  if(!content&&!selectedPostMedia.length){document.getElementById('composerMessage').textContent='Write something or add a photo/video before continuing.';document.getElementById('postContent').focus();return;}
   const type=document.getElementById('postType');
   const audience=document.getElementById('postVisibility');
   const mood=document.getElementById('postMood');
@@ -2077,7 +2158,13 @@ function showComposerReview(){
   reviewAvatar.src=avatar.src;
   document.getElementById('reviewAuthor').textContent=document.getElementById('profileName')?.textContent?.trim()||'Your contribution';
   document.getElementById('reviewContent').textContent=content;
+  renderPostMediaPreview('reviewMediaPreview',false);
+  const hasMedia=selectedPostMedia.length>0;
+  document.getElementById('reviewMediaWarning').hidden=!hasMedia;
+  document.getElementById('createPostBtn').disabled=hasMedia;
+  document.getElementById('saveDraftBtn').disabled=hasMedia;
   const details=[type.options[type.selectedIndex].text,audience.options[audience.selectedIndex].text];
+  if(hasMedia)details.push(selectedPostMedia.length+' media item(s) · preview only');
   if(mood.value)details.push(mood.options[mood.selectedIndex].text);
   if(location)details.push('⌖ '+location);
   document.getElementById('reviewDetails').replaceChildren(...details.map(value=>{const chip=document.createElement('span');chip.textContent=value;return chip;}));
@@ -2087,6 +2174,16 @@ function showComposerReview(){
   document.getElementById('reviewMessage').textContent='';
   document.getElementById('composerReview').scrollIntoView({block:'start'});
 }
+document.getElementById('choosePostPhoto').addEventListener('click',()=>document.getElementById('postPhotoInput').click());
+document.getElementById('choosePostVideo').addEventListener('click',()=>document.getElementById('postVideoInput').click());
+document.getElementById('capturePostMedia').addEventListener('click',()=>document.getElementById('postCameraInput').click());
+document.getElementById('choosePostGallery').addEventListener('click',()=>document.getElementById('postGalleryInput').click());
+['postPhotoInput','postVideoInput','postCameraInput','postGalleryInput'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',event=>{
+    addPostMedia(event.target.files||[]);
+    event.target.value='';
+  });
+});
 document.getElementById('composerNextBtn').addEventListener('click',showComposerReview);
 document.getElementById('composerBackBtn').addEventListener('click',()=>{
   document.getElementById('composerReview').hidden=true;
