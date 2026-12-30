@@ -848,6 +848,7 @@ button{font-family:inherit;cursor:pointer}
 .global-search-result:hover,.global-search-result:focus-visible{background:rgba(234,240,248,.07);outline:none}
 .global-search-avatar{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#173B63;color:var(--gold);font-weight:750}
 .global-search-avatar img{width:100%;height:100%;object-fit:cover}
+.hashtag-search-avatar{font-size:21px;background:rgba(229,189,114,.13)}
 .global-search-name{font-size:14px;font-weight:750}
 .global-search-username{margin-top:3px;color:var(--muted);font-size:12px}
 @media(max-width:650px){.topbar-search-wrap{position:absolute;left:62px;right:112px;top:8px;z-index:2}.topbar .search-box{padding:10px 14px;border-radius:20px}.global-search-head{padding-left:12px;padding-right:12px}.global-search-body{padding-left:14px;padding-right:14px}}
@@ -956,7 +957,7 @@ button{font-family:inherit;cursor:pointer}
   </button>
   <div class="topbar-spacer"></div>
   <div class="topbar-search-wrap" id="globalSearchWrap">
-    <input class="search-box" id="globalSearchInput" type="search" placeholder="Search people, ideas and opportunities..." aria-label="Search" autocomplete="off" aria-controls="globalSearchResults" aria-expanded="false">
+    <input class="search-box" id="globalSearchInput" type="search" placeholder="Search people, ideas and #hashtags..." aria-label="Search" autocomplete="off" aria-controls="globalSearchResults" aria-expanded="false">
     <div class="global-search-results" id="globalSearchInlineResults" role="listbox" aria-label="Search results" hidden>
       <div class="global-search-hint">Search members by name or username.</div>
     </div>
@@ -973,7 +974,7 @@ button{font-family:inherit;cursor:pointer}
 <section class="global-search-overlay" id="globalSearchOverlay" aria-label="Search AREWAVERSE" hidden>
   <div class="global-search-head">
     <button class="global-search-back" id="globalSearchBack" type="button" aria-label="Close search">←</button>
-    <input class="global-search-field" id="globalSearchOverlayInput" type="search" placeholder="Search people, posts and topics..." autocomplete="off" aria-label="Search AREWAVERSE">
+    <input class="global-search-field" id="globalSearchOverlayInput" type="search" placeholder="Search people, posts and #hashtags..." autocomplete="off" aria-label="Search AREWAVERSE">
   </div>
   <div class="global-search-body">
     <div id="globalSearchDiscover">
@@ -2510,10 +2511,21 @@ function showGlobalSearchMessage(message){
   globalSearchResults.appendChild(item);
   globalSearchResults.classList.add('active');
 }
-function renderGlobalSearchResults(members,posts){
+function renderGlobalSearchResults(members,posts,hashtags=[]){
   globalSearchResults.hidden=false;
   globalSearchResults.innerHTML='';
-  if(!members.length&&!posts.length){showGlobalSearchMessage('No people or posts found. Try another search.');return;}
+  if(!members.length&&!posts.length&&!hashtags.length){showGlobalSearchMessage('No people, posts or hashtags found. Try another search.');return;}
+  if(hashtags.length){
+    const heading=document.createElement('div');heading.className='global-search-hint';heading.textContent='HASHTAGS';globalSearchResults.appendChild(heading);
+    hashtags.forEach(tag=>{
+      const link=document.createElement('a');link.className='global-search-result';link.href='dashboard.html?hashtag='+encodeURIComponent(tag);
+      const avatar=document.createElement('span');avatar.className='global-search-avatar hashtag-search-avatar';avatar.textContent='#';
+      const identity=document.createElement('span');
+      const name=document.createElement('div');name.className='global-search-name';name.textContent='#'+tag;
+      const detail=document.createElement('div');detail.className='global-search-username';detail.textContent='View posts with this hashtag';
+      identity.append(name,detail);link.append(avatar,identity);globalSearchResults.appendChild(link);
+    });
+  }
   if(members.length){
     const heading=document.createElement('div');heading.className='global-search-hint';heading.textContent='PEOPLE';globalSearchResults.appendChild(heading);
     members.forEach(member=>{
@@ -2556,22 +2568,44 @@ function renderGlobalSearchResults(members,posts){
 async function runGlobalMemberSearch(query){
   const request=++globalSearchRequest;
   globalSearchDiscover.hidden=true;
-  const safeQuery=String(query||'').trim().replace(/[,%_*()]/g,' ').replace(/\s+/g,' ').slice(0,80);
-  if(safeQuery.length<2){showGlobalSearchMessage('Type at least 2 characters to search people and posts.');return;}
-  showGlobalSearchMessage('Searching people and posts…');
+  const rawQuery=String(query||'').trim().replace(/[,%_*()]/g,' ').replace(/\s+/g,' ').slice(0,80);
+  const hashtagOnly=rawQuery.startsWith('#');
+  const safeQuery=rawQuery.replace(/^#+/,'').trim();
+  if(safeQuery.length<2){showGlobalSearchMessage('Type at least 2 characters to search people, posts and hashtags.');return;}
+  showGlobalSearchMessage('Searching people, posts and hashtags…');
   try{
+    const peoplePromise=hashtagOnly
+      ? Promise.resolve({data:[],error:null})
+      : supabase.from('public_profiles').select('id,username,display_name,avatar_url')
+          .or('display_name.ilike.%'+safeQuery+'%,username.ilike.%'+safeQuery+'%').limit(12);
     const [peopleResult,postResult]=await Promise.all([
-      supabase.from('public_profiles').select('id,username,display_name,avatar_url')
-        .or('display_name.ilike.%'+safeQuery+'%,username.ilike.%'+safeQuery+'%').limit(12),
+      peoplePromise,
       supabase.from('feed_activities')
         .select('post_id,content,post_type,post_author_display_name,post_author_username,post_author_avatar_url,activity_created_at')
-        .ilike('content','%'+safeQuery+'%').order('activity_created_at',{ascending:false}).limit(20)
+        .ilike('content','%'+(hashtagOnly?'#':'')+safeQuery+'%').order('activity_created_at',{ascending:false}).limit(40)
     ]);
     if(request!==globalSearchRequest)return;
     if(peopleResult.error)throw peopleResult.error;
     if(postResult.error)throw postResult.error;
-    const uniquePosts=[...new Map((postResult.data||[]).map(item=>[item.post_id,item])).values()].slice(0,12);
-    renderGlobalSearchResults(peopleResult.data||[],uniquePosts);
+    let uniquePosts=[...new Map((postResult.data||[]).map(item=>[item.post_id,item])).values()];
+    const tagMap=new Map();
+    uniquePosts.forEach(post=>{
+      const pattern=/#([\p{L}\p{N}_]{1,50})/gu;
+      let match;
+      while((match=pattern.exec(String(post.content||'')))){
+        const tag=match[1],key=tag.toLocaleLowerCase();
+        if(!tagMap.has(key))tagMap.set(key,tag);
+      }
+    });
+    let hashtags=[...tagMap.values()].filter(tag=>tag.toLocaleLowerCase().includes(safeQuery.toLocaleLowerCase()));
+    if(hashtagOnly){
+      uniquePosts=uniquePosts.filter(post=>{
+        const tags=String(post.content||'').match(/#[\p{L}\p{N}_]{1,50}/gu)||[];
+        return tags.some(tag=>tag.slice(1).toLocaleLowerCase()===safeQuery.toLocaleLowerCase());
+      });
+      hashtags=hashtags.filter(tag=>tag.toLocaleLowerCase()===safeQuery.toLocaleLowerCase());
+    }
+    renderGlobalSearchResults(peopleResult.data||[],uniquePosts.slice(0,12),hashtags.slice(0,8));
   }catch(error){
     if(request!==globalSearchRequest)return;
     console.error('Global search failed:',error);
