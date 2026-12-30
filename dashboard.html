@@ -882,6 +882,9 @@ button{font-family:inherit;cursor:pointer}
 .public-visitor #motionBackdrop,
 .public-visitor #motionDrawer{display:none!important}
 .public-visitor .mobile-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.post-attachments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;margin:12px 0;}
+.post-attachment-image,.post-attachment-video{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:12px;background:#111;}
 </style>
 </head>
 
@@ -967,9 +970,9 @@ button{font-family:inherit;cursor:pointer}
           <label for="storyCreateType">Story type</label>
           <select id="storyCreateType">
             <option value="text">Text</option>
-            <option value="image" disabled>Photo — coming later</option>
-            <option value="video" disabled>Video — coming later</option>
-            <option value="music" disabled>Music — coming later</option>
+            <option value="image">Photo</option>
+            <option value="video">Video</option>
+            <option value="music">Music</option>
           </select>
           <div id="storyTextFields">
             <label for="storyCreateContent">Your Story</label>
@@ -983,7 +986,7 @@ button{font-family:inherit;cursor:pointer}
           <label for="storyCreateVisibility">Who can see it?</label>
           <select id="storyCreateVisibility"><option value="public">Public — everyone</option><option value="members">Members — signed-in members</option></select>
           <div class="story-modal-actions"><button class="story-small-button" id="cancelStoryCreate" type="button">Cancel</button><button class="story-create-button" id="publishStoryButton" type="submit">Publish Story</button></div>
-          <p class="story-modal-note">Text Stories are available now. Photo, video and music Stories will be enabled after AREWAVERSE has a confirmed media-storage solution. Your Story expires automatically after 24 hours.</p>
+          <p class="story-modal-note">Photo up to 5 MB · Video up to 50 MB · Music up to 10 MB. Your Story expires automatically after 24 hours.</p>
         </form>
       </section>
     </div>
@@ -1089,8 +1092,8 @@ button{font-family:inherit;cursor:pointer}
       <input class="post-media-input" id="postCameraInput" type="file" accept="image/*,video/*" capture="environment">
       <input class="post-media-input" id="postGalleryInput" type="file" accept="image/*,video/*" multiple>
       <div class="post-media-preview" id="postMediaPreview" aria-label="Selected media preview"></div>
-      <p class="composer-media-note" role="note">Select photos or videos, or capture them with your device camera. Preview is local only; publishing media is not enabled until secure storage is ready.</p>
-      <p class="post-media-warning" id="postMediaWarning" role="status" hidden>Media preview only: this file has not been uploaded. Remove selected media to publish a text-only post. Your files stay on this device and will be lost if this page is closed.</p>
+      <p class="composer-media-note" role="note">Attach up to 4 photos or videos. Photos: JPG, PNG or WebP up to 5 MB each. Videos: MP4 or WebM up to 50 MB each. Camera capture is supported.</p>
+      <p class="post-media-warning" id="postMediaWarning" role="status" hidden>Selected media will upload securely when you publish. Keep this page open until upload finishes.</p>
       <div class="composer-location">
         <div id="locationControls" class="location-controls">
           <input id="postLocation" class="composer-location-input" type="text" maxlength="160" placeholder="Add a place (optional)" aria-label="Post location">
@@ -1113,7 +1116,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="composer-review-author"><img class="profile-photo" id="reviewAvatar" alt=""><strong id="reviewAuthor">Your contribution</strong></div>
         <p id="reviewContent" class="composer-review-content"></p>
         <div class="post-media-preview" id="reviewMediaPreview" aria-label="Selected media review"></div>
-        <p class="post-media-warning" id="reviewMediaWarning" role="status" hidden>Media is selected but cannot be published yet. Remove media and return to a text-only post, or wait until secure storage is connected.</p>
+        <p class="post-media-warning" id="reviewMediaWarning" role="status" hidden>Selected media will upload securely when you publish. Keep this page open until upload finishes.</p>
         <div id="reviewDetails" class="composer-review-details"></div>
       </div>
       <p class="composer-review-note">Your contribution is ready. Choose whether to save it privately or publish it to AREWAVERSE.</p>
@@ -1632,7 +1635,7 @@ async function saveComposerPost(status){
       visibility:visibilityInput.value,
       location:locationInput.value.trim()||null,
       mood:moodInput.value||null,
-      status
+      status:(selectedPostMedia.length&&status==='published')?'draft':status
     };
     let result;
     if(activeDraftId){
@@ -1645,6 +1648,11 @@ async function saveComposerPost(status){
     const postId=result.data.id;
     if(selectedPostMedia.length){
       await uploadPostMedia(postId,user.id);
+    }
+    if(status==='published'&&payload.status==='draft'){
+      const {error:publishError}=await supabase.from('posts').update({status:'published'})
+        .eq('id',postId).eq('author_id',user.id);
+      if(publishError)throw publishError;
     }
 
     if(status==='draft'){
@@ -1714,10 +1722,12 @@ function addPostMedia(files){
     const duplicate=selectedPostMedia.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified);
     if(!duplicate&&selectedPostMedia.length<4)selectedPostMedia.push({file,url:URL.createObjectURL(file)});
   });
-  if(incoming.length+selectedPostMedia.length>4)message.textContent='A post can contain up to 4 media files.';
   renderPostMediaPreview('postMediaPreview');
-  document.getElementById('postMediaWarning').hidden=false;
-  document.getElementById('composerMessage').textContent=selectedPostMedia.length+' media item(s) selected for local preview. Upload is not available yet.';
+  renderPostMediaPreview('reviewMediaPreview',false);
+  const hasMedia=selectedPostMedia.length>0;
+  document.getElementById('postMediaWarning').hidden=!hasMedia;
+  document.getElementById('reviewMediaWarning').hidden=!hasMedia;
+  message.textContent=selectedPostMedia.length+' media item(s) ready for secure upload.';
 }
 async function uploadPostMedia(postId,userId){
   const uploadedPaths=[];
@@ -1762,8 +1772,8 @@ function removePostMedia(index){
   const hasMedia=selectedPostMedia.length>0;
   document.getElementById('postMediaWarning').hidden=!hasMedia;
   document.getElementById('reviewMediaWarning').hidden=!hasMedia;
-  document.getElementById('createPostBtn').disabled=hasMedia;
-  document.getElementById('saveDraftBtn').disabled=hasMedia;
+  document.getElementById('createPostBtn').disabled=false;
+  document.getElementById('saveDraftBtn').disabled=false;
   if(!hasMedia)document.getElementById('composerMessage').textContent='All media removed. You can publish this as a text-only post.';
 }
 function clearPostMedia(){
@@ -2227,8 +2237,8 @@ function showComposerReview(){
   renderPostMediaPreview('reviewMediaPreview',false);
   const hasMedia=selectedPostMedia.length>0;
   document.getElementById('reviewMediaWarning').hidden=!hasMedia;
-  document.getElementById('createPostBtn').disabled=hasMedia;
-  document.getElementById('saveDraftBtn').disabled=hasMedia;
+  document.getElementById('createPostBtn').disabled=false;
+  document.getElementById('saveDraftBtn').disabled=false;
   const details=[type.options[type.selectedIndex].text,audience.options[audience.selectedIndex].text];
   if(hasMedia)details.push(selectedPostMedia.length+' media item(s) · preview only');
   if(mood.value)details.push(mood.options[mood.selectedIndex].text);
