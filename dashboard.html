@@ -332,6 +332,10 @@ button{font-family:inherit;cursor:pointer}
   gap:8px;
   flex-wrap:wrap;
 }
+.composer-media-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0 60px}
+.composer-media-options .create-option{border:1px solid var(--line);border-radius:9px;padding:9px 12px;opacity:.48;cursor:not-allowed}
+.composer-media-note{margin:7px 0 0 60px;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:650px){.composer-media-options,.composer-media-note{margin-left:0}}
 .create-option{
   background:transparent;
   border:0;
@@ -1047,6 +1051,13 @@ button{font-family:inherit;cursor:pointer}
         <span class="composer-hint">Share text, ideas and useful knowledge.</span>
         <button class="create-option" id="locationToggleBtn" type="button" aria-expanded="true" aria-controls="locationControls">⌖ Location</button>
       </div>
+      <div class="composer-media-options" aria-label="Media attachments">
+        <button class="create-option" type="button" disabled aria-disabled="true">▧ Photo</button>
+        <button class="create-option" type="button" disabled aria-disabled="true">▶ Video</button>
+        <button class="create-option" type="button" disabled aria-disabled="true">◎ Camera</button>
+        <button class="create-option" type="button" disabled aria-disabled="true">▤ Gallery</button>
+      </div>
+      <p class="composer-media-note" role="note">Photo, video, camera capture and gallery attachments will be enabled when secure media storage is ready. Text posts are available now.</p>
       <div class="composer-location">
         <div id="locationControls" class="location-controls">
           <input id="postLocation" class="composer-location-input" type="text" maxlength="160" placeholder="Add a place (optional)" aria-label="Post location">
