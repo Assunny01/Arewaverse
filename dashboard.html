@@ -1220,6 +1220,10 @@ async function loadDashboard(){
     return;
   }
 
+  // Start Stories immediately after authentication. Profile and draft lookups
+  // must never keep the Stories row stuck on its initial loading state.
+  const storiesPromise = loadStories();
+
   const {data:profile} = await supabase
     .from('profiles')
     .select('username, display_name, avatar_url')
@@ -1242,8 +1246,9 @@ async function loadDashboard(){
   document.getElementById('drawerName').textContent = name;
   document.getElementById('drawerUsername').textContent = '@' + username;
 
+  // Stories is already loading independently; draft lookup cannot block it.
   await loadSavedDraft();
-  const feedAndStories=await Promise.allSettled([loadFeed(),loadStories()]);
+  const feedAndStories=await Promise.allSettled([loadFeed(),storiesPromise]);
   if(feedAndStories[0].status==='rejected'){
     console.error('Feed failed to initialize:',feedAndStories[0].reason);
   }
