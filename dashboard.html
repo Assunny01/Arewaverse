@@ -828,6 +828,15 @@ button{font-family:inherit;cursor:pointer}
 .topbar .brand{display:none}
 .topbar-spacer{flex:1}
 .topbar-search-wrap{position:relative;flex:0 1 420px}
+.global-search-results{position:absolute;top:calc(100% + 9px);left:0;right:0;z-index:100;max-height:min(65vh,460px);overflow-y:auto;padding:8px;border:1px solid rgba(234,240,248,.13);border-radius:16px;background:#0d2037;box-shadow:0 18px 45px rgba(0,0,0,.38)}
+.global-search-results[hidden]{display:none}
+.global-search-hint,.global-search-empty{padding:13px 12px;color:var(--muted);font-size:13px}
+.global-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:10px;border:0;border-radius:11px;background:transparent;color:var(--white);text-align:left;text-decoration:none}
+.global-search-result:hover,.global-search-result:focus-visible{background:rgba(234,240,248,.07);outline:none}
+.global-search-avatar{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#173B63;color:var(--gold);font-weight:750}
+.global-search-avatar img{width:100%;height:100%;object-fit:cover}
+.global-search-name{font-size:13px;font-weight:750}
+.global-search-username{margin-top:3px;color:var(--muted);font-size:12px}
 .topbar .search-box{display:block;width:100%;max-width:none;margin:0}
 .topbar .icon-button,.topbar .motion-menu-btn{
   width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;padding:0;
@@ -933,8 +942,11 @@ button{font-family:inherit;cursor:pointer}
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
   </button>
   <div class="topbar-spacer"></div>
-  <div class="topbar-search-wrap">
-    <input class="search-box" id="globalSearchInput" type="search" placeholder="Search people, ideas and opportunities..." aria-label="Search">
+  <div class="topbar-search-wrap" id="globalSearchWrap">
+    <input class="search-box" id="globalSearchInput" type="search" placeholder="Search people, ideas and opportunities..." aria-label="Search" autocomplete="off" aria-controls="globalSearchResults" aria-expanded="false">
+    <div class="global-search-results" id="globalSearchResults" role="listbox" aria-label="Search results" hidden>
+      <div class="global-search-hint">Search members by name or username.</div>
+    </div>
   </div>
   <button class="icon-button" id="searchToggleBtn" type="button" aria-label="Open search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
@@ -2422,15 +2434,101 @@ function closeMotionPanel(){
   document.body.style.overflow='';
 }
 document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('west'));
+const globalSearchInput=document.getElementById('globalSearchInput');
+const globalSearchWrap=document.getElementById('globalSearchWrap');
+const globalSearchResults=document.getElementById('globalSearchResults');
+let globalSearchTimer=null;
+let globalSearchRequest=0;
+function closeGlobalSearch(){
+  if(!globalSearchResults||!globalSearchInput)return;
+  globalSearchResults.hidden=true;
+  globalSearchInput.setAttribute('aria-expanded','false');
+}
+function showGlobalSearchMessage(message){
+  globalSearchResults.innerHTML='';
+  const item=document.createElement('div');
+  item.className='global-search-hint';
+  item.textContent=message;
+  globalSearchResults.appendChild(item);
+  globalSearchResults.hidden=false;
+  globalSearchInput.setAttribute('aria-expanded','true');
+}
+function renderGlobalSearchResults(members){
+  globalSearchResults.innerHTML='';
+  if(!members.length){showGlobalSearchMessage('No members found. Try another name or username.');return;}
+  members.forEach(member=>{
+    const name=member.display_name||member.username||'AREWAVERSE Member';
+    const link=document.createElement('a');
+    link.className='global-search-result';
+    link.href='profile.html?user_id='+encodeURIComponent(member.id);
+    link.setAttribute('role','option');
+    const avatar=document.createElement('span');
+    avatar.className='global-search-avatar';
+    if(member.avatar_url){
+      const img=document.createElement('img');
+      img.src=member.avatar_url;
+      img.alt='';
+      img.onerror=()=>{avatar.replaceChildren();avatar.textContent=name.trim().charAt(0).toUpperCase()||'A';};
+      avatar.appendChild(img);
+    }else avatar.textContent=name.trim().charAt(0).toUpperCase()||'A';
+    const identity=document.createElement('span');
+    const display=document.createElement('div');
+    display.className='global-search-name';
+    display.textContent=name;
+    const username=document.createElement('div');
+    username.className='global-search-username';
+    username.textContent='@'+(member.username||'member');
+    identity.append(display,username);
+    link.append(avatar,identity);
+    globalSearchResults.appendChild(link);
+  });
+  globalSearchResults.hidden=false;
+  globalSearchInput.setAttribute('aria-expanded','true');
+}
+async function runGlobalMemberSearch(query){
+  const request=++globalSearchRequest;
+  if(query.length<2){showGlobalSearchMessage('Type at least 2 characters to search members.');return;}
+  showGlobalSearchMessage('Searching members…');
+  try{
+    const {data,error}=await supabase.from('public_profiles')
+      .select('id,username,display_name,avatar_url')
+      .or('display_name.ilike.%'+query+'%,username.ilike.%'+query+'%')
+      .limit(12);
+    if(request!==globalSearchRequest)return;
+    if(error)throw error;
+    renderGlobalSearchResults(data||[]);
+  }catch(error){
+    if(request!==globalSearchRequest)return;
+    console.error('Member search failed:',error);
+    showGlobalSearchMessage('Search is temporarily unavailable. Please try again.');
+  }
+}
+globalSearchInput?.addEventListener('focus',()=>{
+  if(globalSearchInput.value.trim())runGlobalMemberSearch(globalSearchInput.value.trim());
+  else showGlobalSearchMessage('Search people by name or username.');
+});
+globalSearchInput?.addEventListener('input',()=>{
+  clearTimeout(globalSearchTimer);
+  const query=globalSearchInput.value.trim();
+  globalSearchTimer=setTimeout(()=>runGlobalMemberSearch(query),250);
+});
 document.getElementById('searchToggleBtn')?.addEventListener('click',()=>{
-  const input=document.getElementById('globalSearchInput');
+  const input=globalSearchInput;
   if(!input)return;
   const opening=!input.classList.contains('is-open');
   input.classList.toggle('is-open',opening);
   if(opening)input.focus();
+  else closeGlobalSearch();
 });
-document.getElementById('globalSearchInput')?.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){event.currentTarget.classList.remove('is-open');event.currentTarget.blur();}
+globalSearchInput?.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    closeGlobalSearch();
+    event.currentTarget.classList.remove('is-open');
+    event.currentTarget.blur();
+  }
+});
+document.addEventListener('click',event=>{
+  if(globalSearchWrap&&!globalSearchWrap.contains(event.target)&&event.target?.id!=='searchToggleBtn')closeGlobalSearch();
 });
 document.getElementById('motionClose').addEventListener('click',closeMotionPanel);
 motionBackdrop.addEventListener('click',closeMotionPanel);
