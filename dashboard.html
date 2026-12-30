@@ -913,7 +913,6 @@ button{font-family:inherit;cursor:pointer}
       <h3 class="section-heading">My Contributions</h3>
       <div class="contribution-list">
         <a href="#my-posts">Posts <span>›</span></a>
-        <a href="#my-videos">Videos <span>›</span></a>
         <a href="#my-articles">Articles <span>›</span></a>
         <a href="#my-projects">Projects <span>›</span></a>
       </div>
@@ -2160,10 +2159,10 @@ let motionPermissionGranted = false;
 let motionWasAboveThreshold = false;
 let gravityBaseline = null;
 const motionMenus = {
-  east: {title:'', links:[['My Profile','profile.html'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
+  east: {title:'', links:[['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   west: {title:'', links:[['All posts','dashboard.html?category=all'],['Article','dashboard.html?category=article'],['Project','dashboard.html?category=project'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   north: {title:'NORTH · EXPLORE', links:[['People','people.html'],['Knowledge','#knowledge'],['Culture','#community'],['Business','#business'],['Opportunities','#opportunities']]},
-  south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Videos','#feedCategories'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
+  south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
 };
 function openMotionPanel(direction='east'){
   const menu = motionMenus[direction] || motionMenus.east;
@@ -2172,7 +2171,7 @@ function openMotionPanel(direction='east'){
   motionDrawer.dataset.direction = direction;
   const panelCopy = {
     east: {kicker:'ACCOUNT CENTRE', intro:'Manage your profile, preferences and account security.'},
-    west: {kicker:'MENU', intro:'Explore content categories, your profile and account settings.'},
+    west: {kicker:'MENU', intro:'Explore content categories and account settings.'},
     north: {kicker:'DISCOVER THE WORLD', intro:'Explore people, knowledge, culture, business and opportunities.'},
     south: {kicker:'YOUR HOME SPACE', intro:'Return to the community feed and continue conversations.'}
   }[direction];
