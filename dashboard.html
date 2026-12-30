@@ -699,25 +699,18 @@ button{font-family:inherit;cursor:pointer}
 .motion-drawer{position:fixed;z-index:81;top:0;bottom:0;left:0;width:min(340px,88vw);padding:22px;background:#0B1B30;border-right:1px solid var(--line);transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto;box-shadow:15px 0 45px rgba(0,0,0,.25)}
 .motion-drawer{touch-action:pan-y}
 .motion-drawer.open{transform:translateX(0)}
-/* Every direction opens as a full-screen overlay; the feed is fully covered, never resized. */
-.motion-drawer.from-west,.motion-drawer.from-east,.motion-drawer.from-north,.motion-drawer.from-south{
-  position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-height:none;
-  padding:calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
-  overflow-y:auto;border:0;border-radius:0;background:#0B1B30;
-  box-shadow:none;transition:transform .28s ease;
+/* Single left-side menu drawer; never resizes the Feed. */
+.motion-drawer.from-west{
+  position:fixed;top:0;bottom:0;left:0;right:auto;
+  width:min(360px,88vw);height:100vh;height:100dvh;max-height:none;
+  padding:calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));
+  overflow-y:auto;border:0;border-right:1px solid var(--line);border-radius:0 20px 20px 0;
+  background:#0B1B30;box-shadow:18px 0 48px rgba(0,0,0,.32);
+  transform:translateX(-105%);transition:transform .28s ease;
 }
-.motion-drawer.from-west{transform:translateX(-105%);border-right:1px solid var(--line)}
 .motion-drawer.from-west.open{transform:translateX(0)}
-.motion-drawer.from-east{transform:translateX(105%);border-left:1px solid var(--line)}
-.motion-drawer.from-east.open{transform:translateX(0)}
-.motion-drawer.from-north{transform:translateY(-105%);border-bottom:1px solid var(--line)}
-.motion-drawer.from-north.open{transform:translateY(0)}
-.motion-drawer.from-south{transform:translateY(105%);border-top:1px solid var(--line)}
-.motion-drawer.from-south.open{transform:translateY(0)}
 @media(max-width:650px){
-  .motion-drawer.from-west,.motion-drawer.from-east,.motion-drawer.from-north,.motion-drawer.from-south{
-    padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
-  }
+  .motion-drawer.from-west{padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom))}
 }
 .motion-panel-intro{color:var(--muted);font-size:13px;line-height:1.6;margin:-8px 0 18px}
 .motion-panel-kicker{color:var(--muted);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:7px}
@@ -2152,8 +2145,8 @@ let motionPermissionGranted = false;
 let motionWasAboveThreshold = false;
 let gravityBaseline = null;
 const motionMenus = {
-  east: {title:'', links:[['My Profile','profile.html'],['Article','dashboard.html?category=article'],['Project','dashboard.html?category=project'],['Video','dashboard.html?category=video'],['Photo','dashboard.html?category=photo'],['All posts','dashboard.html?category=all'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
-  west: {title:'WEST · CONTRIBUTIONS', links:[['My Contributions','#my-posts'],['Posts','#my-posts'],['Articles','#my-articles'],['Projects','#my-projects'],['Videos','#my-videos'],['Create a Post','#create']]},
+  east: {title:'', links:[['My Profile','profile.html'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
+  west: {title:'', links:[['All posts','dashboard.html?category=all'],['Article','dashboard.html?category=article'],['Project','dashboard.html?category=project'],['Video','dashboard.html?category=video'],['Photo','dashboard.html?category=photo'],['My Profile','profile.html'],['Notifications','#notifications'],['Saved','#saved'],['Settings & Customization','settings.html'],['Privacy & Security','settings.html#privacy'],['Account','settings.html#account'],['Logout','#logout']]},
   north: {title:'NORTH · EXPLORE', links:[['People','people.html'],['Knowledge','#knowledge'],['Culture','#community'],['Business','#business'],['Opportunities','#opportunities']]},
   south: {title:'SOUTH · HOME FEED', links:[['Home Feed','dashboard.html'],['All Posts','#feedPosts'],['Videos','#feedCategories'],['Articles','#feedCategories'],['Projects','#feedCategories'],['Create','#create']]}
 };
@@ -2164,7 +2157,7 @@ function openMotionPanel(direction='east'){
   motionDrawer.dataset.direction = direction;
   const panelCopy = {
     east: {kicker:'ACCOUNT CENTRE', intro:'Manage your profile, preferences and account security.'},
-    west: {kicker:'YOUR CONTRIBUTIONS', intro:'Your posts, articles, projects and videos.'},
+    west: {kicker:'MENU', intro:'Explore content categories, your profile and account settings.'},
     north: {kicker:'DISCOVER THE WORLD', intro:'Explore people, knowledge, culture, business and opportunities.'},
     south: {kicker:'YOUR HOME SPACE', intro:'Return to the community feed and continue conversations.'}
   }[direction];
@@ -2184,7 +2177,7 @@ function closeMotionPanel(){
   motionDrawer.setAttribute('aria-hidden','true');
   document.body.style.overflow='';
 }
-document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('east'));
+document.getElementById('motionMenuBtn').addEventListener('click',()=>openMotionPanel('west'));
 document.getElementById('searchToggleBtn')?.addEventListener('click',()=>{
   const input=document.getElementById('globalSearchInput');
   if(!input)return;
@@ -2221,7 +2214,7 @@ document.addEventListener('pointerup',event=>{
   const panelIsOpen = motionDrawer.classList.contains('open');
   if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.25){
     if(!panelIsOpen && panelSwipeStartX >= 56 && panelSwipeStartX <= 120 && dx > 0){
-      openMotionPanel('east');
+      openMotionPanel('west');
     }else if(panelIsOpen && dx < 0){
       closeMotionPanel();
     }
