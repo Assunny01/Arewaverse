@@ -685,20 +685,10 @@ async function loadProfile() {
   const repostsBox = document.getElementById('profileReposts');
   postsBox.innerHTML = '<p class="empty">Loading your posts...</p>';
   repostsBox.innerHTML = '<p class="empty">Loading your reposts...</p>';
-  const [{data:allMyPosts,error:postsError},{data:myRepostRows,error:repostsError}] = await Promise.all([
-    supabase.from('posts').select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
-      .eq('author_id',profile.id).order('created_at',{ascending:false}).limit(100),
-    supabase.from('post_reposts').select('id,post_id,quote_content,created_at')
-      .eq('user_id',profile.id).order('created_at',{ascending:false}).limit(100)
+  const withTimeout=(promise,label)=>Promise.race([
+    promise,
+    new Promise((_,reject)=>window.setTimeout(()=>reject(new Error(label+' request timed out. Check your connection and try again.')),15000))
   ]);
-  const myPosts=(allMyPosts||[]).filter(post=>post.status==='published'&&!post.deleted_at);
-  if(postsError){
-    console.error('Profile posts failed:',postsError);
-    postsBox.innerHTML='<p class="empty">Posts could not load: '+escapeProfileText(postsError.message||'Database request failed')+'</p>';
-    document.getElementById('contributionCount').textContent='—';
-    throw postsError;
-  }
-  document.getElementById('contributionCount').textContent=String(myPosts.length);
   const formatProfileTime=value=>{
     const date=new Date(value);
     const seconds=Math.max(0,Math.floor((Date.now()-date.getTime())/1000));
@@ -709,26 +699,48 @@ async function loadProfile() {
     if(seconds<2419200)return Math.floor(seconds/604800)+'w ago';
     return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear()!==new Date().getFullYear()?'numeric':undefined});
   };
-  postsBox.innerHTML=myPosts.length?myPosts.map(post=>`
-    <article class="member-post">
-      <div class="member-post-head"><span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span><span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span></div>
-      <div class="member-post-content">${escapeProfileText(post.content)}</div>
-      ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
-      ${post.mood?'<div class="member-post-location">Feeling '+escapeProfileText(post.mood)+'</div>':''}
-      <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
-    </article>`).join(''):'<p class="empty">Your published posts will appear here.</p>';
 
-  if(repostsError){
-    console.warn('Profile reposts unavailable:',repostsError);
-    repostsBox.innerHTML='<p class="empty">Reposts are unavailable until the Feed migration is applied to the development database.</p>';
-  }else{
+  // Load each activity independently so a slow repost request cannot hold the member's own posts hostage.
+  try{
+    const {data:allMyPosts,error:postsError}=await withTimeout(
+      supabase.from('posts').select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
+        .eq('author_id',profile.id).order('created_at',{ascending:false}).limit(100),
+      'Posts'
+    );
+    if(postsError)throw postsError;
+    const myPosts=(allMyPosts||[]).filter(post=>post.status==='published'&&!post.deleted_at);
+    document.getElementById('contributionCount').textContent=String(myPosts.length);
+    postsBox.innerHTML=myPosts.length?myPosts.map(post=>`
+      <article class="member-post">
+        <div class="member-post-head"><span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span><span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span></div>
+        <div class="member-post-content">${escapeProfileText(post.content)}</div>
+        ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
+        ${post.mood?'<div class="member-post-location">Feeling '+escapeProfileText(post.mood)+'</div>':''}
+        <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
+      </article>`).join(''):'<p class="empty">Your published posts will appear here.</p>';
+  }catch(postsLoadError){
+    console.error('Profile posts failed:',postsLoadError);
+    postsBox.innerHTML='<p class="empty">Posts could not load: '+escapeProfileText(postsLoadError.message||'Database request failed')+'</p>';
+    document.getElementById('contributionCount').textContent='—';
+  }
+
+  try{
+    const {data:myRepostRows,error:repostsError}=await withTimeout(
+      supabase.from('post_reposts').select('id,post_id,quote_content,created_at')
+        .eq('user_id',profile.id).order('created_at',{ascending:false}).limit(100),
+      'Reposts'
+    );
+    if(repostsError)throw repostsError;
     const repostRows=myRepostRows||[];
     const originalIds=[...new Set(repostRows.map(item=>item.post_id))];
     let originalRows=[];
     if(originalIds.length){
-      const {data,error:originalError}=await supabase.from('posts')
-        .select('id,author_id,post_type,content,visibility,location,created_at,profiles(display_name,username)')
-        .in('id',originalIds).eq('status','published').is('deleted_at',null).in('visibility',['public','members']);
+      const {data,error:originalError}=await withTimeout(
+        supabase.from('posts')
+          .select('id,author_id,post_type,content,visibility,location,created_at,profiles(display_name,username)')
+          .in('id',originalIds).eq('status','published').is('deleted_at',null).in('visibility',['public','members']),
+        'Original repost posts'
+      );
       if(originalError)console.warn('Profile repost originals could not load:',originalError);
       originalRows=data||[];
     }
@@ -745,6 +757,9 @@ async function loadProfile() {
         <div class="member-post-audience">${escapeProfileText(original.visibility||'public')} · Original post</div>
       </article>`;
     }).join(''):'<p class="empty">Your reposts will appear here.</p>';
+  }catch(repostsLoadError){
+    console.error('Profile reposts failed:',repostsLoadError);
+    repostsBox.innerHTML='<p class="empty">Reposts could not load: '+escapeProfileText(repostsLoadError.message||'Database request failed')+'</p>';
   }
 
   document.getElementById('profileActivityTabs').addEventListener('click',event=>{
