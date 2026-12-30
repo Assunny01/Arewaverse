@@ -742,7 +742,7 @@ async function loadProfile() {
         <div class="member-post-head"><span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span><span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span></div>
         <div class="member-post-content">${escapeProfileText(post.content)}</div>
         ${(mediaByPost[post.id]||[]).map(media=>media.media_type==="image"
-          ? '<img class="member-post-media" src="'+escapeProfileText(media.url)+'" alt="Post image" loading="lazy">';
+          ? '<img class="member-post-media" src="'+escapeProfileText(media.url)+'" alt="Post image" loading="lazy">'
           : '<video class="member-post-media" controls playsinline preload="metadata" src="'+escapeProfileText(media.url)+'"></video>'
         ).join("")}
         ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
