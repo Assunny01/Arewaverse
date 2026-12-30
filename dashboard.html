@@ -964,11 +964,8 @@ button{font-family:inherit;cursor:pointer}
     </div>
     <nav class="feed-categories" id="feedCategories" aria-label="Feed categories">
       <button class="feed-category active" type="button" data-category="all" aria-pressed="true">All</button>
-      <button class="feed-category" type="button" data-category="video" aria-pressed="false">Videos</button>
       <button class="feed-category" type="button" data-category="article" aria-pressed="false">Articles</button>
       <button class="feed-category" type="button" data-category="project" aria-pressed="false">Projects</button>
-      <button class="feed-category" type="button" data-category="photo" aria-pressed="false">Photos</button>
-      <button class="feed-category" type="button" data-category="reposts" aria-pressed="false">Reposts</button>
     </nav>
 
     <div class="post-modal-backdrop" id="postModalBackdrop" hidden>
@@ -1282,7 +1279,7 @@ function formatPostDate(value){
   return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined});
 }
 
-const validFeedCategories = ['all','video','article','project','photo','reposts'];
+const validFeedCategories = ['all','article','project'];
 const initialFeedCategory = new URLSearchParams(window.location.search).get('category');
 let activeFeedCategory = validFeedCategories.includes(initialFeedCategory) ? initialFeedCategory : 'all';
 
@@ -1326,14 +1323,6 @@ async function loadFeed(append = false){
   const requestId = ++feedLoadSequence;
   const requestedCategory = activeFeedCategory;
   const feed = document.getElementById('feedPosts');
-  if(requestedCategory === 'video' || requestedCategory === 'photo'){
-    feedCursor = null;
-    feedHasMore = false;
-    feedLoadingMore = false;
-    const label = requestedCategory === 'video' ? 'Video' : 'Photo';
-    feed.innerHTML = '<div class="media-coming-soon"><strong>'+label+' sharing is coming soon</strong>We are preparing media publishing and secure uploads for a later development stage. Text posts, articles and projects are available now.</div>';
-    return;
-  }
   if(!append){
     feedCursor = null;
     feedHasMore = true;
@@ -1342,82 +1331,6 @@ async function loadFeed(append = false){
   }else{
     feedLoadingMore = true;
     renderFeedPagination(feed);
-  }
-
-  if(requestedCategory === 'reposts'){
-    let repostQuery=supabase.from('post_reposts')
-      .select('id,post_id,user_id,quote_content,created_at')
-      .order('created_at',{ascending:false}).order('id',{ascending:false});
-    if(append && feedCursor){
-      repostQuery=repostQuery.or(`created_at.lt.${feedCursor.created_at},and(created_at.eq.${feedCursor.created_at},id.lt.${feedCursor.id})`);
-    }
-    const {data:repostPage,error:repostPageError}=await repostQuery.limit(FEED_PAGE_SIZE+1);
-    if(requestId!==feedLoadSequence)return;
-    if(repostPageError){
-      console.error('Repost timeline could not load:',repostPageError);
-      feedLoadingMore=false;
-      feed.innerHTML='<p class="feed-notice">Reposts are unavailable. Apply the approved Feed migration to the development database, then try again.</p>';
-      return;
-    }
-    const hasExtra=(repostPage||[]).length>FEED_PAGE_SIZE;
-    const page=(repostPage||[]).slice(0,FEED_PAGE_SIZE);
-    feedHasMore=hasExtra;
-    feedLoadingMore=false;
-    if(!page.length){
-      if(!append)feed.innerHTML='<div class="empty-feed"><div class="empty-icon">↻</div><h3>No reposts yet.</h3><p>Reposts from AREWAVERSE members will appear here.</p></div>';
-      else renderFeedPagination(feed);
-      return;
-    }
-    const last=page[page.length-1];
-    feedCursor={created_at:last.created_at,id:last.id};
-    const ids=[...new Set(page.map(item=>item.post_id))];
-    const users=[...new Set(page.map(item=>item.user_id))];
-    const [{data:originalRows,error:originalError},{data:republisherRows,error:republisherError}]=await Promise.all([
-      supabase.from('posts').select('id,author_id,post_type,content,visibility,location,mood,created_at,profiles(display_name,username,avatar_url)')
-        .in('id',ids).eq('status','published').is('deleted_at',null).in('visibility',['public','members']),
-      supabase.from('profiles').select('id,display_name,username').in('id',users)
-    ]);
-    if(requestId!==feedLoadSequence)return;
-    if(originalError||republisherError){
-      console.warn('Repost timeline details could not load:',originalError||republisherError);
-    }
-    const originals=new Map((originalRows||[]).map(item=>[item.id,item]));
-    const republishers=new Map((republisherRows||[]).map(item=>[item.id,item]));
-    const [{data:counts,error:countsError},{data:myRows,error:myRowsError}]=await Promise.all([
-      supabase.from('post_reposts').select('id,post_id,user_id').in('post_id',ids),
-      supabase.from('post_reposts').select('id,post_id').eq('user_id',currentUserId).in('post_id',ids)
-    ]);
-    if(countsError||myRowsError)console.warn('Repost counts or member state unavailable:',countsError||myRowsError);
-    const countRows=counts||[],myRepostIds=new Set((myRows||[]).map(item=>item.post_id));
-    const markup=page.map(item=>{
-      const original=originals.get(item.post_id);
-      if(!original)return '';
-      const authorProfile=original.profiles||{};
-      const originalAuthor=authorProfile.display_name||authorProfile.username||'AREWAVERSE member';
-      const republisher=republishers.get(item.user_id)||{};
-      const republisherName=republisher.display_name||republisher.username||'Member';
-      const initial=escapeText(originalAuthor.trim().charAt(0).toUpperCase()||'A');
-      const avatar=authorProfile.avatar_url
-        ? `<img class="post-avatar" src="${escapeText(authorProfile.avatar_url)}" alt="">`
-        : `<div class="post-avatar" aria-hidden="true">${initial}</div>`;
-      const count=countRows.filter(row=>row.post_id===original.id).length;
-      const mine=myRepostIds.has(original.id);
-      return `<article class="post-card repost-timeline-card" data-post-id="${escapeText(original.id)}">
-        <div class="repost-context">↻ <strong>${escapeText(republisherName)}</strong> reposted · ${escapeText(formatPostDate(item.created_at))}</div>
-        ${item.quote_content?`<div class="quote-repost"><strong>${escapeText(republisherName)} added a comment</strong><p>${escapeText(item.quote_content)}</p></div>`:''}
-        <div class="post-author">${avatar}<div><div class="post-author-name">${escapeText(originalAuthor)}</div><div class="post-meta">${escapeText(formatPostDate(original.created_at))}</div></div><span class="post-type">${escapeText(original.post_type||'standard')}</span></div>
-        <div class="post-content">${escapeText(original.content)}</div>
-        ${original.location?'<div class="post-location">⌖ '+escapeText(original.location)+'</div>':''}
-        <div class="post-actions">
-          <button class="post-action ${mine?'active':''}" type="button" data-action="repost" aria-pressed="${mine}">${mine?'↶ Undo Repost':'↻ Repost'} · ${count}</button>
-          <button class="post-action" type="button" data-action="quote-repost">Quote</button>
-          <button class="post-action" type="button" data-action="share">Share</button>
-        </div>
-      </article>`;
-    }).join('');
-    if(append)feed.insertAdjacentHTML('beforeend',markup);else feed.innerHTML=markup||'<p class="feed-notice">No visible original posts are attached to these reposts.</p>';
-    renderFeedPagination(feed);
-    return;
   }
 
   let query = supabase
