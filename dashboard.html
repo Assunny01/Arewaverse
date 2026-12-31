@@ -2943,6 +2943,7 @@ let storyHistoryEntryActive=false;
 let activeStorySequence=[];
 let activeStorySequenceIndex=0;
 function closeStoryModal(fromPopState=false){
+  storyOpenSequence++;
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
   activeStorySequence=[];
@@ -2954,7 +2955,9 @@ function closeStoryModal(fromPopState=false){
   if(shouldReturn)window.history.back();
   if(returnTarget?.isConnected)returnTarget.focus();
 }
+let storyOpenSequence=0;
 async function openStory(storyId,sequence=null){
+  const openSequence=++storyOpenSequence;
   const story=storyCache.get(storyId);
   if(!story)return;
   if(new Date(story.expires_at).getTime()<=Date.now()){
@@ -2990,6 +2993,7 @@ async function openStory(storyId,sequence=null){
     mediaContainer.textContent=story.content||'';
   }else if(story.media_path){
     const {data:signed,error:signedError}=await supabase.storage.from('story-media').createSignedUrl(story.media_path,300);
+    if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
     if(signedError||!signed?.signedUrl){
       mediaContainer.textContent='This Story media is unavailable or you do not have permission to view it.';
       if(signedError)console.warn('Story media URL unavailable:',signedError);
@@ -3014,10 +3018,12 @@ async function openStory(storyId,sequence=null){
     );
     if(error)console.warn('Story view could not be recorded:',error);
   }
+  if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
   const react=document.getElementById('storyLikeButton');
   if(react){
     const existing=await supabase.from('story_reactions').select('reaction_type')
       .eq('story_id',story.id).eq('user_id',currentUserId).maybeSingle();
+    if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
     if(existing.error)console.warn('Story reaction state unavailable:',existing.error);
     if(!existing.error&&existing.data){
       const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
@@ -3083,6 +3089,7 @@ async function openStory(storyId,sequence=null){
     const {data,error}=await supabase.from('story_views')
       .select('viewer_id,viewed_at,profiles(display_name,username)')
       .eq('story_id',story.id).order('viewed_at',{ascending:false});
+    if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
     if(error){panel.textContent='Viewer list is unavailable.';return;}
     panel.innerHTML=data?.length?'<strong>Viewed by</strong><ul>'+data.map(row=>'<li>'+escapeText(row.profiles?.display_name||row.profiles?.username||'Member')+' · '+escapeText(formatPostDate(row.viewed_at))+'</li>').join('')+'</ul>':'No views yet.';
   });
