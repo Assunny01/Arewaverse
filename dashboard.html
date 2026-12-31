@@ -2942,7 +2942,10 @@ async function loadStories(){
 let storyHistoryEntryActive=false;
 let activeStorySequence=[];
 let activeStorySequenceIndex=0;
+let storyAdvanceTimer=null;
 function closeStoryModal(fromPopState=false){
+  window.clearTimeout(storyAdvanceTimer);
+  storyAdvanceTimer=null;
   storyOpenSequence++;
   document.getElementById('storyModalBackdrop').hidden=true;
   activeStoryId=null;
@@ -2957,6 +2960,8 @@ function closeStoryModal(fromPopState=false){
 }
 let storyOpenSequence=0;
 async function openStory(storyId,sequence=null){
+  window.clearTimeout(storyAdvanceTimer);
+  storyAdvanceTimer=null;
   const openSequence=++storyOpenSequence;
   const story=storyCache.get(storyId);
   if(!story)return;
@@ -3009,6 +3014,19 @@ async function openStory(storyId,sequence=null){
     }
   }else{
     mediaContainer.textContent='This Story has no media attached.';
+  }
+
+  const advanceThisStory=()=>{
+    if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
+    const nextIndex=activeStorySequenceIndex+1;
+    if(nextIndex<activeStorySequence.length)openStory(activeStorySequence[nextIndex],activeStorySequence);
+    else closeStoryModal();
+  };
+  const storyMedia=mediaContainer.querySelector('video,audio');
+  if(storyMedia){
+    storyMedia.addEventListener('ended',advanceThisStory,{once:true});
+  }else{
+    storyAdvanceTimer=window.setTimeout(advanceThisStory,7000);
   }
 
   if(!own&&currentUserId){
