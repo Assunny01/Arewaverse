@@ -808,6 +808,13 @@ button{font-family:inherit;cursor:pointer}
 .story-compose textarea,.story-compose select,.story-compose input[type="file"]{width:100%;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
 .story-compose textarea{min-height:105px;resize:vertical}
 .story-compose input[type="file"]{font-size:12px}
+.story-media-selection{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035);max-height:150px;overflow:auto}
+.story-media-selection[hidden]{display:none}
+.story-media-selection-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--white);font-size:12px;font-weight:700}
+.story-media-selection-list{display:grid;gap:4px}
+.story-media-selection-item{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:11px}
+.story-media-selection-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.story-media-selection-item strong{margin-left:auto;flex:0 0 auto;color:var(--white);font-size:10px}
 .story-media-view{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#000}
 .story-media-view audio{width:100%}
 .story-viewers{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
@@ -1075,6 +1082,7 @@ button{font-family:inherit;cursor:pointer}
           <div id="storyMediaFields" hidden>
             <label for="storyMediaFile" id="storyMediaLabel">Choose media</label>
             <input id="storyMediaFile" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+            <div class="story-media-selection" id="storyMediaSelection" aria-live="polite" hidden></div>
             <p class="story-modal-note" id="storyMediaHint">Photo: maximum 5 MB.</p>
           </div>
           <label for="storyCreateVisibility">Who can see it?</label>
@@ -2856,6 +2864,18 @@ const STORY_MIME_TYPES = {
 function storyAuthorName(story){
   return story.profiles?.display_name || story.profiles?.username || 'AREWAVERSE member';
 }
+function renderStoryMediaSelection(){
+  const input=document.getElementById('storyMediaFile');
+  const panel=document.getElementById('storyMediaSelection');
+  if(!input||!panel)return;
+  const files=Array.from(input.files||[]);
+  if(!files.length){panel.hidden=true;panel.innerHTML='';return;}
+  const totalBytes=files.reduce((sum,file)=>sum+file.size,0);
+  const formatSize=bytes=>bytes>=1024*1024?(bytes/1024/1024).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
+  panel.hidden=false;
+  panel.innerHTML='<div class="story-media-selection-head"><span>'+files.length+' '+(files.length===1?'file selected':'files selected')+'</span><span>'+formatSize(totalBytes)+' total</span></div><div class="story-media-selection-list">'+files.map(file=>'<div class="story-media-selection-item"><span>'+escapeText(file.name)+'</span><strong>'+formatSize(file.size)+'</strong></div>').join('')+'</div>';
+}
+document.getElementById('storyMediaFile')?.addEventListener('change',renderStoryMediaSelection);
 function storyMediaTypeChanged(){
   const type=document.getElementById('storyCreateType').value;
   const textFields=document.getElementById('storyTextFields');
@@ -2876,6 +2896,7 @@ function storyMediaTypeChanged(){
     file.accept=rule.accept;
   }else{
     file.value='';
+    renderStoryMediaSelection();
   }
 }
 async function loadStories(){
