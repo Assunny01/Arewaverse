@@ -555,7 +555,18 @@ a { color:inherit; text-decoration:none; }
 /* Compact TikTok-inspired profile proportions */
 .profile-page{max-width:560px;margin:8px auto 22px}
 .profile-card{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;overflow:visible}
-.profile-card .cover{display:none!important}
+.profile-card .cover{display:block!important;height:88px!important;border:0!important;border-radius:0!important;background-position:center!important;background-size:cover!important;position:relative}
+.profile-card .cover.has-cover{background-color:#10243b}
+.cover-manage{display:none;position:absolute;right:10px;top:10px;width:32px;height:32px;border:1px solid rgba(216,180,107,.65);border-radius:50%;background:rgba(7,20,38,.8);color:var(--gold);place-items:center;cursor:pointer}
+.cover.owner .cover-manage{display:grid}
+.cover-manage svg{width:16px;height:16px}
+#coverFileInput{display:none}
+.cover-status{font-size:10px;color:var(--muted);text-align:center;min-height:14px;margin:3px 0 0}
+.profile-identity-block{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;margin:-38px 0 0!important}
+.profile-identity-block .avatar-wrap{width:76px!important;height:76px!important;flex:0 0 76px!important;margin:0 0 8px!important;border:3px solid #10233B!important}
+.profile-identity-block .name,.profile-identity-block .username{grid-column:auto!important;grid-row:auto!important;text-align:center!important}
+.profile-identity-block .name{font-size:20px!important}
+.profile-identity-block .bio{grid-column:auto!important;grid-row:auto!important;text-align:center!important;margin:7px auto 0!important;max-width:520px!important}
 .profile-content{padding:0 14px 8px}
 .profile-toolbar{min-height:34px;padding:0;justify-content:flex-end}
 .profile-identity-block{display:grid;grid-template-columns:1fr 82px;grid-template-rows:auto auto auto;column-gap:12px;align-items:center;text-align:left;margin:8px 0 0}
@@ -760,7 +771,7 @@ a { color:inherit; text-decoration:none; }
 <main class="container profile-page">
 
   <section class="profile-card">
-    <div class="cover" aria-hidden="true"></div>
+    <div class="cover" id="profileCover"><button class="cover-manage" id="changeCoverBtn" type="button" aria-label="Change cover photo" title="Change cover photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></div><input id="coverFileInput" type="file" accept="image/jpeg,image/png,image/webp"><p class="cover-status" id="coverStatus" role="status" aria-live="polite"></p>
     <div class="profile-content">
       <div class="profile-toolbar">
         
@@ -886,6 +897,10 @@ const editForm = document.getElementById('editProfileForm');
 const editStatus = document.getElementById('editProfileStatus');
 const saveProfileBtn = document.getElementById('saveProfileBtn');
 const avatarWrap = document.getElementById('avatarWrap');
+const profileCover = document.getElementById('profileCover');
+const coverFileInput = document.getElementById('coverFileInput');
+const coverStatus = document.getElementById('coverStatus');
+const changeCoverBtn = document.getElementById('changeCoverBtn');
 const avatarFileInput = document.getElementById('avatarFileInput');
 const avatarStatus = document.getElementById('avatarStatus');
 const changeAvatarBtn = document.getElementById('changeAvatarBtn');
@@ -1015,7 +1030,7 @@ async function saveProfileChanges(event) {
       .from('profiles')
       .update(updates)
       .eq('id', currentUserId)
-      .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at')
+      .select('id, username, display_name, bio, avatar_url, cover_url, display_name_changed_at, username_changed_at')
       .single();
 
     if (error) {
@@ -1165,6 +1180,51 @@ removeAvatarBtn.addEventListener('click', async () => {
   }
 });
 
+
+function getOwnedCoverPath(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const marker = '/storage/v1/object/public/profile-covers/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return null;
+    const path = decodeURIComponent(parsed.pathname.slice(index + marker.length));
+    return path.startsWith(currentUserId + '/') ? path : null;
+  } catch { return null; }
+}
+
+changeCoverBtn.addEventListener('click', () => {
+  if (currentProfile && currentUserId === currentProfile.id) coverFileInput.click();
+});
+
+coverFileInput.addEventListener('change', async () => {
+  const file = coverFileInput.files?.[0];
+  coverFileInput.value = '';
+  if (!file || !currentProfile || currentUserId !== currentProfile.id) return;
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { coverStatus.textContent = 'Choose JPG, PNG or WebP.'; return; }
+  if (file.size > 5 * 1024 * 1024) { coverStatus.textContent = 'Image must be 5 MB or smaller.'; return; }
+  changeCoverBtn.disabled = true;
+  coverStatus.textContent = 'Uploading cover photo…';
+  try {
+    const oldPath = getOwnedCoverPath(currentProfile.cover_url);
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = currentUserId + '/' + Date.now() + '.' + ext;
+    const { error: uploadError } = await supabase.storage.from('profile-covers').upload(path, file, {contentType:file.type,upsert:false,cacheControl:'3600'});
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('profile-covers').getPublicUrl(path);
+    const { error: updateError } = await supabase.from('profiles').update({cover_url:data.publicUrl}).eq('id',currentUserId);
+    if (updateError) { await supabase.storage.from('profile-covers').remove([path]); throw updateError; }
+    currentProfile.cover_url = data.publicUrl;
+    profileCover.style.backgroundImage = 'url("' + data.publicUrl.replace(/["\\\\]/g, '') + '")';
+    profileCover.classList.add('has-cover');
+    if (oldPath) await supabase.storage.from('profile-covers').remove([oldPath]);
+    coverStatus.textContent = 'Cover photo updated.';
+  } catch (error) {
+    console.error('Cover photo upload failed:', error);
+    coverStatus.textContent = error.message || 'Could not update cover photo.';
+  } finally { changeCoverBtn.disabled = false; }
+});
+
 async function loadProfile() {
   const status = document.getElementById('status');
   const requestedProfileId = new URLSearchParams(window.location.search).get('user_id');
@@ -1186,7 +1246,7 @@ async function loadProfile() {
     status.textContent = 'Loading member profile information...';
     let profileQuery = supabase
       .from('profiles')
-      .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at');
+      .select('id, username, display_name, bio, avatar_url, cover_url, display_name_changed_at, username_changed_at');
     profileQuery = profileQuery.eq('id', requestedProfileId || user.id);
     const { data: profile, error } = await profileQuery.single();
 
@@ -1200,6 +1260,14 @@ async function loadProfile() {
   currentUserId = user?.id || null;
   const isOwnProfile = Boolean(currentUserId && currentUserId === profile.id);
   avatarWrap.classList.toggle('owner', isOwnProfile);
+  profileCover.classList.toggle('owner', isOwnProfile);
+  if (profile.cover_url) {
+    profileCover.style.backgroundImage = 'url("' + profile.cover_url.replace(/["\\\\]/g, '') + '")';
+    profileCover.classList.add('has-cover');
+  } else {
+    profileCover.style.backgroundImage = '';
+    profileCover.classList.remove('has-cover');
+  }
   document.getElementById('profileMenuTrigger').hidden = !isOwnProfile;
    
   document.getElementById('profileMenu').hidden = true;
