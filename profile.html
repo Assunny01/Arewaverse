@@ -762,6 +762,36 @@ a { color:inherit; text-decoration:none; }
 }
 
 
+
+/* Cover photo: larger, image-forward panel with a balanced mobile crop */
+.profile-card .cover{
+  height:220px!important;
+  min-height:220px!important;
+  background-position:center 42%!important;
+  background-size:cover!important;
+}
+.profile-card .cover.has-cover{
+  background-repeat:no-repeat!important;
+}
+.profile-card .cover-manage{
+  z-index:4;
+  width:38px;
+  height:38px;
+  right:14px;
+  top:14px;
+  border-radius:50%;
+  background:rgba(7,20,38,.82);
+  border:1px solid rgba(216,180,107,.8);
+}
+.profile-card .cover-manage svg{width:18px;height:18px}
+@media(max-width:600px){
+  .profile-card .cover{
+    height:190px!important;
+    min-height:190px!important;
+    background-position:center 42%!important;
+  }
+}
+
 /* Final mobile profile sizing and Facebook-like photo action sheet */
 .profile-card .cover{height:135px!important;min-height:135px!important}
 @media(max-width:600px){.profile-card .cover{height:135px!important;min-height:135px!important}}
