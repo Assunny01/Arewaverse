@@ -602,6 +602,37 @@ a { color:inherit; text-decoration:none; }
  .member-post{padding:6px;min-height:92px}
 }
 
+
+/* Short, compact contribution post tiles */
+#contributionsSection{padding:11px 12px!important}
+#contributionsSection .contributions-heading{margin-bottom:5px}
+#contributionsSection .contributions-heading h2{font-size:15px;margin-top:2px}
+#contributionsSection .profile-activity-tabs{padding-bottom:5px;margin-bottom:6px}
+#contributionsSection .profile-post-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-items:start}
+#contributionsSection .member-post{
+  min-height:0!important;height:auto!important;max-height:126px;overflow:hidden;
+  padding:8px!important;border-radius:8px!important;
+  display:flex;flex-direction:column;gap:4px;
+}
+#contributionsSection .member-post-head{gap:4px;margin:0 0 3px;flex-wrap:nowrap}
+#contributionsSection .member-post-type{font-size:9px;white-space:nowrap}
+#contributionsSection .member-post-time{font-size:9px;white-space:nowrap}
+#contributionsSection .member-post-content{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+  overflow:hidden;font-size:11px!important;line-height:1.35!important;
+}
+#contributionsSection .member-post-media{max-height:58px;margin-top:4px;border-radius:5px;object-fit:cover}
+#contributionsSection .member-post-location,
+#contributionsSection .member-post-audience{font-size:9px;margin-top:3px}
+@media(max-width:600px){
+ #contributionsSection{padding:10px!important}
+ #contributionsSection .profile-post-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #contributionsSection .member-post{max-height:112px;padding:6px!important;border-radius:7px!important}
+ #contributionsSection .member-post-content{font-size:10px!important;line-height:1.3!important;-webkit-line-clamp:3}
+ #contributionsSection .member-post-media{max-height:48px}
+ #contributionsSection .member-post-type,#contributionsSection .member-post-time{font-size:8px}
+}
+
 </style>
 </head>
 
