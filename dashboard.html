@@ -1074,7 +1074,7 @@ button{font-family:inherit;cursor:pointer}
           </div>
           <div id="storyMediaFields" hidden>
             <label for="storyMediaFile" id="storyMediaLabel">Choose media</label>
-            <input id="storyMediaFile" type="file" accept="image/jpeg,image/png,image/webp" />
+            <input id="storyMediaFile" type="file" accept="image/jpeg,image/png,image/webp" multiple />
             <p class="story-modal-note" id="storyMediaHint">Photo: maximum 5 MB.</p>
           </div>
           <label for="storyCreateVisibility">Who can see it?</label>
@@ -2872,7 +2872,7 @@ function storyMediaTypeChanged(){
   if(!isText){
     const rule=STORY_MEDIA_RULES[type];
     label.textContent='Choose '+rule.label.toLowerCase();
-    hint.textContent=rule.hint;
+    hint.textContent=rule.hint+' Select one or more files; each selected file will publish as its own Story.';
     file.accept=rule.accept;
   }else{
     file.value='';
@@ -3119,64 +3119,75 @@ document.getElementById('storyCreateForm')?.addEventListener('submit',async even
   const type=document.getElementById('storyCreateType').value;
   const content=document.getElementById('storyCreateContent').value.trim();
   const visibility=document.getElementById('storyCreateVisibility').value;
-  const file=document.getElementById('storyMediaFile').files?.[0]||null;
+  const files=Array.from(document.getElementById('storyMediaFile').files||[]);
   if(type==='text'&&!content){alert('A Story cannot be empty.');return;}
   if(type!=='text'){
     const rule=STORY_MEDIA_RULES[type];
-    if(!file){alert('Choose a '+rule.label.toLowerCase()+' file first.');return;}
-    if(!STORY_MIME_TYPES[type].includes(file.type)){
-      alert('This file format is not supported for '+rule.label.toLowerCase()+'.');return;
-    }
-    if(file.size>rule.maxBytes){
-      alert(rule.label+' exceeds the '+(rule.maxBytes/1024/1024)+' MB limit.');return;
+    if(!files.length){alert('Choose at least one '+rule.label.toLowerCase()+' file.');return;}
+    for(const file of files){
+      if(!STORY_MIME_TYPES[type].includes(file.type)){
+        alert(file.name+': this file format is not supported for '+rule.label.toLowerCase()+'.');return;
+      }
+      if(file.size>rule.maxBytes){
+        alert(file.name+' exceeds the '+(rule.maxBytes/1024/1024)+' MB limit.');return;
+      }
     }
   }
   const button=document.getElementById('publishStoryButton');
   button.disabled=true;button.textContent='Publishing…';
-  let uploadedPath=null;
-  let storyId=null;
-  let storyPublished=false;
+  let publishedCount=0;
+  let pendingStoryId=null;
+  let pendingMediaPath=null;
   try{
-    storyId=crypto.randomUUID();
-    let mediaPath=null;
-    if(type!=='text'){
-      const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
-      mediaPath=currentUserId+'/'+storyId+'/'+crypto.randomUUID()+'.'+extension;
-    }
-    const {error:insertError}=await supabase.from('stories').insert({
-      id:storyId,story_type:type,content:type==='text'?content:null,
-      media_path:mediaPath,visibility,author_id:currentUserId,
-      upload_status:type==='text'?'ready':'pending'
-    });
-    if(insertError)throw insertError;
-    if(type!=='text'){
-      const {error:uploadError}=await supabase.storage.from('story-media').upload(mediaPath,file,{
-        cacheControl:'3600',upsert:false,contentType:file.type
+    const items=type==='text'?[null]:files;
+    for(const file of items){
+      const storyId=crypto.randomUUID();
+      let mediaPath=null;
+      if(file){
+        const extension=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+        mediaPath=currentUserId+'/'+storyId+'/'+crypto.randomUUID()+'.'+extension;
+      }
+      pendingStoryId=storyId;
+      pendingMediaPath=mediaPath;
+      const {error:insertError}=await supabase.from('stories').insert({
+        id:storyId,story_type:type,content:type==='text'?content:null,
+        media_path:mediaPath,visibility,author_id:currentUserId,
+        upload_status:type==='text'?'ready':'pending'
       });
-      if(uploadError)throw uploadError;
-      uploadedPath=mediaPath;
-      const {data:finalized,error:finalizeError}=await supabase.rpc('finalize_story_media',{p_story_id:storyId});
-      if(finalizeError)throw finalizeError;
-      if(finalized!==true)throw new Error('Story media could not be finalized.');
-      uploadedPath=null;
+      if(insertError)throw insertError;
+      if(file){
+        const {error:uploadError}=await supabase.storage.from('story-media').upload(mediaPath,file,{
+          cacheControl:'3600',upsert:false,contentType:file.type
+        });
+        if(uploadError)throw uploadError;
+        const {data:finalized,error:finalizeError}=await supabase.rpc('finalize_story_media',{p_story_id:storyId});
+        if(finalizeError)throw finalizeError;
+        if(finalized!==true)throw new Error('Story media could not be finalized.');
+      }
+      publishedCount++;
+      pendingStoryId=null;
+      pendingMediaPath=null;
+      button.textContent=type==='text'?'Publishing…':'Published '+publishedCount+' of '+files.length+'…';
     }
-    storyPublished=true;
     closeStoryCreate();
     await loadStories();
+    if(type!=='text'&&publishedCount>1)console.info('Published '+publishedCount+' Stories from one selection.');
   }catch(error){
-    console.error(storyPublished?'Story published, but the Feed could not refresh:':'Story publish failed:',error);
-    if(!storyPublished){
-      if(uploadedPath){
-        const {error:cleanupError}=await supabase.storage.from('story-media').remove([uploadedPath]);
-        if(cleanupError)console.error('Pending Story media cleanup failed; scheduled cleanup will retry:',cleanupError);
-      }
-      if(storyId){
-        const {error:rowCleanupError}=await supabase.from('stories').delete().eq('id',storyId).eq('upload_status','pending');
-        if(rowCleanupError)console.error('Pending Story row cleanup failed; scheduled cleanup will retry:',rowCleanupError);
-      }
-      alert('Story could not be published. Check your connection and confirm the development Storage migration is applied.');
+    console.error('Story publish failed after '+publishedCount+' successful item(s):',error);
+    if(pendingMediaPath){
+      const {error:cleanupError}=await supabase.storage.from('story-media').remove([pendingMediaPath]);
+      if(cleanupError)console.error('Pending Story media cleanup failed; scheduled cleanup will retry:',cleanupError);
+    }
+    if(pendingStoryId){
+      const {error:rowCleanupError}=await supabase.from('stories').delete().eq('id',pendingStoryId).eq('upload_status','pending');
+      if(rowCleanupError)console.error('Pending Story row cleanup failed; scheduled cleanup will retry:',rowCleanupError);
+    }
+    if(publishedCount){
+      closeStoryCreate();
+      await loadStories();
+      alert(publishedCount+' Story item(s) were published. The remaining item could not be published. Please retry the remaining file(s).');
     }else{
-      alert('Your Story was published, but the Feed could not refresh. Reopen the Feed to see it.');
+      alert('Story could not be published. Check your connection and confirm the development Storage migration is applied.');
     }
   }finally{
     button.disabled=false;button.textContent='Publish Story';
