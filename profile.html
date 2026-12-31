@@ -633,6 +633,67 @@ a { color:inherit; text-decoration:none; }
  #contributionsSection .member-post-type,#contributionsSection .member-post-time{font-size:8px}
 }
 
+
+/* Fix post cards stretching vertically: compact tiles should size to content */
+#contributionsSection .profile-post-list{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:start!important;
+  align-content:start!important;
+  grid-auto-rows:max-content!important;
+  gap:6px!important;
+}
+#contributionsSection .member-post{
+  display:block!important;
+  align-self:start!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:7px!important;
+  overflow:hidden!important;
+  border-radius:9px!important;
+}
+#contributionsSection .member-post-head{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  gap:3px 5px!important;
+  margin:0 0 6px!important;
+}
+#contributionsSection .member-post-time,
+#contributionsSection .member-post-type{font-size:9px!important}
+#contributionsSection .member-post-type{margin-left:auto}
+#contributionsSection .member-post-content{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:5!important;
+  overflow:hidden!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
+  font-size:11px!important;
+  line-height:1.4!important;
+}
+#contributionsSection .member-post-media{
+  width:100%!important;
+  height:92px!important;
+  max-height:92px!important;
+  object-fit:cover!important;
+  margin-top:6px!important;
+  border-radius:6px!important;
+}
+#contributionsSection .member-post-location,
+#contributionsSection .member-post-audience{font-size:9px!important;margin-top:5px!important}
+.profile-primary-actions #shareBtn{
+  width:35px!important;height:35px!important;min-width:35px!important;
+  min-height:35px!important;padding:0!important;border-radius:50%!important;
+}
+@media(max-width:600px){
+ #contributionsSection .profile-post-list{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+ #contributionsSection .member-post{padding:6px!important}
+ #contributionsSection .member-post-content{-webkit-line-clamp:4!important;font-size:10px!important}
+ #contributionsSection .member-post-media{height:76px!important;max-height:76px!important}
+}
+
 </style>
 </head>
 
@@ -1092,6 +1153,7 @@ async function loadProfile() {
       }catch(mediaLoadError){console.warn('Profile post media could not load:',mediaLoadError);}
     }
     document.getElementById('contributionCount').textContent=String(myPosts.length);
+    document.getElementById('contributionCountLabel').textContent=String(myPosts.length);
     postsBox.innerHTML=myPosts.length?myPosts.map(post=>`
       <article class="member-post">
         <div class="member-post-head"><span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span><span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span></div>
