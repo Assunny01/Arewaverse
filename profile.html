@@ -550,14 +550,63 @@ a { color:inherit; text-decoration:none; }
  .contributions-heading h2{font-size:16px}
 }
 
+
+/* Final requested profile treatment: compact card, taller cover, icon actions */
+.topbar{display:none!important}
+.profile-page{max-width:620px;margin:12px auto 28px}
+.profile-card{border-radius:18px;overflow:hidden}
+.profile-card .cover{height:250px;border-radius:17px 17px 0 0}
+.profile-content{padding:0 18px 12px}
+.profile-toolbar{justify-content:flex-end;padding:8px 0 0;min-height:44px}
+.profile-toolbar .profile-kicker{display:none}
+.profile-toolbar-actions{gap:8px}
+.profile-menu-trigger{display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:12px}
+.profile-identity-block{margin-top:-5px}
+.profile-identity-block .avatar-wrap{width:78px;height:78px;flex-basis:78px;margin-bottom:8px;border-width:3px}
+.profile-identity-block .name{font-size:20px;margin:0 0 3px}
+.profile-identity-block .username{font-size:12px}
+.profile-identity-block .bio{font-size:12px;line-height:1.5;margin:7px auto 0}
+.profile-primary-actions{padding:9px 0 3px}
+.icon-action{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;display:inline-grid;place-items:center;border-radius:12px}
+.profile-stats{padding:5px 0 7px;margin:0}
+.profile-stat{padding:4px 18px}
+.profile-stat strong{font-size:19px}
+.profile-stat span{font-size:9px}
+.profile-tabs{padding-top:6px}
+.profile-tabs a{padding:8px 15px;font-size:12px}
+.profile-content-panel{margin-top:10px}
+.about-card,.section{padding:15px 17px;border-radius:15px}
+.about-heading{margin-bottom:7px}
+.about-heading h2,.section h2{font-size:15px}
+.about-bio{font-size:12px;line-height:1.5}
+.contributions-heading h2{font-size:16px}
+@media(max-width:600px){
+ .profile-page{max-width:100%;margin:8px auto 24px;padding:0 10px}
+ .profile-card{border-radius:16px}
+ .profile-card .cover{height:190px;border-radius:15px 15px 0 0}
+ .profile-content{padding:0 13px 10px}
+ .profile-toolbar{min-height:39px;padding-top:5px}
+ .profile-menu-trigger{width:34px;height:34px}
+ .profile-identity-block{margin-top:-1px}
+ .profile-identity-block .avatar-wrap{width:72px;height:72px;flex-basis:72px;margin-bottom:7px}
+ .profile-identity-block .name{font-size:19px}
+ .profile-identity-block .bio{font-size:12px;margin-top:6px}
+ .profile-primary-actions{padding:7px 0 2px}
+ .icon-action{width:35px;height:35px;min-width:35px;min-height:35px}
+ .profile-stats{padding:4px 0 6px}
+ .profile-stat{padding:3px 14px}
+ .profile-tabs{padding-top:5px}
+ .profile-tabs a{padding:7px 12px}
+ .profile-content-panel{margin-top:9px}
+ .about-card,.section{padding:14px;border-radius:14px}
+}
+
 </style>
 </head>
 
 <body>
 
-<header class="topbar">
-  <div class="brand">AREWAVERSE</div>
-</header>
+
 
 <main class="container profile-page">
 
@@ -565,11 +614,11 @@ a { color:inherit; text-decoration:none; }
     <div class="cover" aria-hidden="true"></div>
     <div class="profile-content">
       <div class="profile-toolbar">
-        <span class="profile-kicker">AREWAVERSE MEMBER</span>
+        
         <div class="profile-toolbar-actions">
-          <button class="action profile-edit-shortcut" id="editProfileShortcut" type="button" hidden>Edit profile</button>
+          
           <div class="profile-menu-wrap">
-            <button class="profile-menu-trigger" id="profileMenuTrigger" type="button" aria-label="More profile options" aria-expanded="false" hidden>···</button>
+            <button class="profile-menu-trigger" id="profileMenuTrigger" type="button" aria-label="Edit profile" title="Edit profile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
             <div class="profile-menu" id="profileMenu" hidden>
               <button type="button" data-edit-field="display_name">Edit Display Name</button>
               <button type="button" data-edit-field="username">Edit Username</button>
@@ -587,7 +636,7 @@ a { color:inherit; text-decoration:none; }
       </div>
 
       <div class="profile-actions profile-primary-actions">
-        <button class="action primary" id="shareBtn">Share Profile</button>
+        <button class="action primary icon-action" id="shareBtn" type="button" aria-label="Share profile" title="Share profile"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg></button>
       </div>
 
       <div class="profile-stats" aria-label="Profile statistics">
@@ -607,7 +656,7 @@ a { color:inherit; text-decoration:none; }
   <section class="about-card profile-content-panel" id="aboutSection">
     <div class="about-heading">
       <h2>About</h2>
-      <span class="about-kicker">Your story in AREWAVERSE</span>
+      
     </div>
     <p class="about-bio about-empty" id="about">Your profile information will appear here.</p>
   </section>
@@ -829,7 +878,7 @@ async function saveProfileChanges(event) {
     }
 
     currentProfile = data;
-    document.getElementById('displayName').textContent = data.display_name || 'AREWAVERSE Member';
+    document.getElementById('displayName').textContent = data.display_name || 'Member';
     document.getElementById('username').textContent = '@' + (data.username || 'member');
     document.title = (data.display_name || 'AREWAVERSE Member') + ' | AREWAVERSE';
     document.getElementById('bio').textContent = data.bio || 'No bio added yet.';
@@ -849,7 +898,7 @@ async function saveProfileChanges(event) {
 
 const profileMenu = document.getElementById('profileMenu');
 const profileMenuTrigger = document.getElementById('profileMenuTrigger');
-document.getElementById('editProfileShortcut').addEventListener('click', () => profileMenuTrigger.click());
+
 profileMenuTrigger.addEventListener('click', () => {
   profileMenu.hidden = !profileMenu.hidden;
   profileMenuTrigger.setAttribute('aria-expanded', String(!profileMenu.hidden));
@@ -911,7 +960,7 @@ async function loadProfile() {
   currentUserId = user?.id || null;
   const isOwnProfile = Boolean(currentUserId && currentUserId === profile.id);
   document.getElementById('profileMenuTrigger').hidden = !isOwnProfile;
-   document.getElementById('editProfileShortcut').hidden = !isOwnProfile;
+   
   document.getElementById('profileMenu').hidden = true;
   document.getElementById('editProfileModal').hidden = true;
 
