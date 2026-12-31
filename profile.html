@@ -694,6 +694,16 @@ a { color:inherit; text-decoration:none; }
  #contributionsSection .member-post-media{height:76px!important;max-height:76px!important}
 }
 
+
+.avatar-wrap{position:relative}
+.avatar-manage{position:absolute;right:-3px;bottom:-3px;width:30px;height:30px;border-radius:50%;border:2px solid #10243b;background:var(--gold);color:#10243b;display:none;place-items:center;cursor:pointer;padding:0;z-index:3}
+.avatar-manage svg{width:15px;height:15px}
+.avatar-remove{display:none;position:absolute;left:-3px;bottom:-3px;width:27px;height:27px;border-radius:50%;border:2px solid #10243b;background:#263c55;color:#fff;place-items:center;cursor:pointer;padding:0;z-index:3}
+.avatar-wrap.owner .avatar-manage{display:grid}
+.avatar-wrap.owner.has-photo .avatar-remove{display:grid}
+.avatar-manage:disabled,.avatar-remove:disabled{opacity:.5;cursor:wait}
+#avatarFileInput{display:none}
+.avatar-status{font-size:11px;color:var(--muted);margin:7px 0 0;min-height:16px;text-align:center}
 </style>
 </head>
 
@@ -722,7 +732,7 @@ a { color:inherit; text-decoration:none; }
       </div>
 
       <div class="profile-identity-block">
-        <div class="avatar-wrap"><img class="avatar" id="avatar" alt="Profile photo"><span class="avatar-fallback" id="avatarFallback">A</span></div>
+        <div class="avatar-wrap" id="avatarWrap"><img class="avatar" id="avatar" alt="Profile photo"><span class="avatar-fallback" id="avatarFallback">A</span><button class="avatar-manage" id="changeAvatarBtn" type="button" aria-label="Change profile photo" title="Change profile photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button class="avatar-remove" id="removeAvatarBtn" type="button" aria-label="Remove profile photo" title="Remove profile photo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></button></div><input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp"><p class="avatar-status" id="avatarStatus" role="status" aria-live="polite"></p>
         <h1 class="name" id="displayName">Loading...</h1>
         <div class="username" id="username">@member</div>
         <p class="bio" id="bio">Loading profile information...</p>
@@ -829,6 +839,11 @@ const editModal = document.getElementById('editProfileModal');
 const editForm = document.getElementById('editProfileForm');
 const editStatus = document.getElementById('editProfileStatus');
 const saveProfileBtn = document.getElementById('saveProfileBtn');
+const avatarWrap = document.getElementById('avatarWrap');
+const avatarFileInput = document.getElementById('avatarFileInput');
+const avatarStatus = document.getElementById('avatarStatus');
+const changeAvatarBtn = document.getElementById('changeAvatarBtn');
+const removeAvatarBtn = document.getElementById('removeAvatarBtn');
 
 function formatNextChange(timestamp, days) {
   if (!timestamp) return '';
@@ -1018,6 +1033,92 @@ document.addEventListener('keydown', event => {
 });
 editForm.addEventListener('submit', saveProfileChanges);
 
+
+function getOwnedAvatarPath(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const marker = '/storage/v1/object/public/profile-avatars/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return null;
+    const path = decodeURIComponent(parsed.pathname.slice(index + marker.length));
+    return path.startsWith(currentUserId + '/') ? path : null;
+  } catch { return null; }
+}
+
+function setAvatarDisplay(url) {
+  const avatar = document.getElementById('avatar');
+  const fallback = document.getElementById('avatarFallback');
+  avatarWrap.classList.toggle('has-photo', Boolean(url));
+  if (!url) {
+    avatar.removeAttribute('src');
+    avatar.style.display = 'none';
+    fallback.style.display = 'grid';
+    return;
+  }
+  avatar.onload = () => { avatar.style.display = 'block'; fallback.style.display = 'none'; };
+  avatar.onerror = () => { avatar.style.display = 'none'; fallback.style.display = 'grid'; };
+  avatar.src = url;
+}
+
+function setAvatarBusy(busy, message = '') {
+  changeAvatarBtn.disabled = busy;
+  removeAvatarBtn.disabled = busy;
+  avatarStatus.textContent = message;
+}
+
+changeAvatarBtn.addEventListener('click', () => {
+  if (currentProfile && currentUserId === currentProfile.id) avatarFileInput.click();
+});
+
+avatarFileInput.addEventListener('change', async () => {
+  const file = avatarFileInput.files?.[0];
+  avatarFileInput.value = '';
+  if (!file || !currentProfile || currentUserId !== currentProfile.id) return;
+  const allowed = ['image/jpeg','image/png','image/webp'];
+  if (!allowed.includes(file.type)) { setAvatarBusy(false, 'Choose a JPG, PNG or WebP image.'); return; }
+  if (file.size > 5 * 1024 * 1024) { setAvatarBusy(false, 'Image must be 5 MB or smaller.'); return; }
+  setAvatarBusy(true, 'Uploading profile photo…');
+  try {
+    const oldPath = getOwnedAvatarPath(currentProfile.avatar_url);
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = currentUserId + '/' + Date.now() + '.' + extension;
+    const { error: uploadError } = await supabase.storage.from('profile-avatars').upload(path, file, {contentType:file.type, upsert:false, cacheControl:'3600'});
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('profile-avatars').getPublicUrl(path);
+    const { error: updateError } = await supabase.from('profiles').update({avatar_url:data.publicUrl}).eq('id',currentUserId);
+    if (updateError) {
+      await supabase.storage.from('profile-avatars').remove([path]);
+      throw updateError;
+    }
+    currentProfile.avatar_url = data.publicUrl;
+    setAvatarDisplay(data.publicUrl);
+    if (oldPath) await supabase.storage.from('profile-avatars').remove([oldPath]);
+    setAvatarBusy(false, 'Profile photo updated.');
+  } catch (error) {
+    console.error('Profile photo upload failed:', error);
+    setAvatarBusy(false, error.message || 'Could not update profile photo.');
+  }
+});
+
+removeAvatarBtn.addEventListener('click', async () => {
+  if (!currentProfile?.avatar_url || currentUserId !== currentProfile.id) return;
+  if (!window.confirm('Remove your profile photo?')) return;
+  setAvatarBusy(true, 'Removing profile photo…');
+  try {
+    const oldPath = getOwnedAvatarPath(currentProfile.avatar_url);
+    const { error } = await supabase.from('profiles').update({avatar_url:null}).eq('id',currentUserId);
+    if (error) throw error;
+    currentProfile.avatar_url = null;
+    setAvatarDisplay(null);
+    if (oldPath) await supabase.storage.from('profile-avatars').remove([oldPath]);
+    setAvatarBusy(false, 'Profile photo removed.');
+  } catch (error) {
+    console.error('Profile photo removal failed:', error);
+    setAvatarBusy(false, error.message || 'Could not remove profile photo.');
+  }
+});
+
 async function loadProfile() {
   const status = document.getElementById('status');
   const requestedProfileId = new URLSearchParams(window.location.search).get('user_id');
@@ -1052,6 +1153,7 @@ async function loadProfile() {
   currentProfile = profile;
   currentUserId = user?.id || null;
   const isOwnProfile = Boolean(currentUserId && currentUserId === profile.id);
+  avatarWrap.classList.toggle('owner', isOwnProfile);
   document.getElementById('profileMenuTrigger').hidden = !isOwnProfile;
    
   document.getElementById('profileMenu').hidden = true;
@@ -1085,6 +1187,7 @@ async function loadProfile() {
     avatarFallback.style.display = 'grid';
   };
 
+  avatarWrap.classList.toggle('has-photo', Boolean(profile.avatar_url));
   if (profile.avatar_url) {
     avatar.onload = () => {
       avatar.style.display = 'block';
