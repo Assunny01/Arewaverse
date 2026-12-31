@@ -340,6 +340,95 @@ a { color:inherit; text-decoration:none; }
  .member-post{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.action,.member-post,.profile-tabs a{transition:none}}
+
+/* AREWAVERSE profile redesign — clear mobile-first hierarchy */
+.profile-card{
+  background:linear-gradient(155deg,#102945 0%,#0A1D33 58%,#08182B 100%);
+  border:1px solid rgba(216,180,107,.48);
+  border-radius:26px;
+  box-shadow:0 24px 60px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.cover{
+  height:188px;
+  background:
+    radial-gradient(circle at 78% 24%,rgba(216,180,107,.23) 0 2px,transparent 3px),
+    radial-gradient(circle at 78% 24%,transparent 0 70px,rgba(216,180,107,.38) 71px 73px,transparent 74px),
+    radial-gradient(circle at 78% 24%,transparent 0 112px,rgba(234,240,248,.17) 113px 114px,transparent 115px),
+    linear-gradient(125deg,#061326 0%,#17436A 52%,#0A1B30 100%);
+}
+.profile-content{padding:0 30px 25px}
+.identity{align-items:flex-end;gap:18px;margin-top:-55px}
+.avatar-wrap{
+  width:116px;height:116px;flex-basis:116px;
+  border:4px solid #102945;
+  box-shadow:0 0 0 2px var(--gold),0 14px 34px rgba(0,0,0,.42);
+}
+.name-area{padding-bottom:7px}
+.profile-kicker{display:inline-block;padding:6px 10px;border-radius:20px;background:rgba(216,180,107,.12);border:1px solid rgba(216,180,107,.24);margin-bottom:8px}
+.name{font-size:clamp(22px,4vw,29px);line-height:1.16}
+.profile-menu-trigger{width:39px;height:39px;background:rgba(216,180,107,.08);border-color:rgba(216,180,107,.55)}
+.username{font-size:14px}
+.bio{margin:17px 0 15px;max-width:700px;line-height:1.75}
+.profile-actions{padding:0 0 18px}
+#shareBtn{min-height:43px;padding:0 22px;border-radius:13px;font-size:13px}
+.profile-stats{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  margin:0;padding:15px 0;border:0;
+}
+.profile-stat{
+  min-width:0;margin:0;padding:15px 16px;
+  border:1px solid rgba(216,180,107,.22);border-radius:15px;
+  background:linear-gradient(145deg,rgba(216,180,107,.09),rgba(7,20,38,.34));
+}
+.profile-stat strong{font-size:23px}
+.profile-stat span{font-size:10px;letter-spacing:1.15px}
+.profile-tabs{gap:9px;padding:18px 0 0}
+.profile-tabs a{
+  border-radius:12px;padding:11px 18px;
+  border:1px solid rgba(216,180,107,.13);
+  background:rgba(7,20,38,.44);
+}
+.profile-tabs a.active{box-shadow:0 5px 16px rgba(216,180,107,.17)}
+.about-card,.section{
+  border:1px solid rgba(216,180,107,.2);
+  border-radius:21px;
+  background:linear-gradient(150deg,rgba(16,39,64,.98),rgba(8,24,42,.98));
+  box-shadow:0 14px 38px rgba(0,0,0,.2);
+}
+.about-card{padding:25px 26px}
+.section{padding:24px 26px}
+.about-heading h2,.section h2{font-size:17px}
+.about-bio{font-size:15px}
+.profile-activity-tabs{padding:0 0 13px}
+.profile-activity-tabs button{border-radius:12px;padding:10px 18px}
+.member-post{background:rgba(5,17,31,.48);border-radius:16px}
+@media(max-width:600px){
+  .container{margin:12px auto 34px;padding:0 12px}
+  .profile-card{border-radius:22px}
+  .cover{height:132px}
+  .profile-content{padding:0 17px 18px}
+  .identity{gap:12px;margin-top:-46px}
+  .avatar-wrap{width:94px;height:94px;flex-basis:94px}
+  .name-area{padding-bottom:3px}
+  .profile-kicker{font-size:8px;letter-spacing:1px;padding:5px 8px;margin-bottom:6px}
+  .name{font-size:19px}
+  .profile-menu-trigger{width:34px;height:34px}
+  .username{font-size:13px}
+  .bio{margin:15px 0 13px;font-size:14px}
+  .profile-actions{padding-bottom:14px}
+  #shareBtn{min-height:41px;padding:0 18px}
+  .profile-stats{gap:9px;padding:13px 0}
+  .profile-stat{padding:13px 12px;border-radius:13px}
+  .profile-stat strong{font-size:20px}
+  .profile-stat span{font-size:9px;letter-spacing:.8px}
+  .profile-tabs{padding-top:14px}
+  .profile-tabs a{padding:10px 16px}
+  .about-card,.section{padding:19px 17px;border-radius:18px}
+  .about-heading{align-items:flex-start}
+  .about-kicker{max-width:48%;text-align:right;line-height:1.5}
+  .about-bio{font-size:14px}
+}
+
 </style>
 </head>
 
