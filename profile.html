@@ -921,6 +921,10 @@ const profileCover = document.getElementById('profileCover');
 const coverFileInput = document.getElementById('coverFileInput');
 const coverStatus = document.getElementById('coverStatus');
 const changeCoverBtn = document.getElementById('changeCoverBtn');
+const avatarFileInput = document.getElementById('avatarFileInput');
+const avatarStatus = document.getElementById('avatarStatus');
+const changeAvatarBtn = document.getElementById('changeAvatarBtn');
+const removeAvatarBtn = document.getElementById('removeAvatarBtn');
 const photoActionDialog = document.getElementById('photoActionDialog');
 const photoPreviewDialog = document.getElementById('photoPreviewDialog');
 const photoPreviewImage = document.getElementById('photoPreviewImage');
@@ -961,10 +965,6 @@ profileCover.addEventListener('click',event=>{
 });
 changeAvatarBtn.addEventListener('click',()=>openPhotoActions('avatar'));
 changeCoverBtn.addEventListener('click',()=>openPhotoActions('cover'));
-const avatarFileInput = document.getElementById('avatarFileInput');
-const avatarStatus = document.getElementById('avatarStatus');
-const changeAvatarBtn = document.getElementById('changeAvatarBtn');
-const removeAvatarBtn = document.getElementById('removeAvatarBtn');
 
 function formatNextChange(timestamp, days) {
   if (!timestamp) return '';
