@@ -1523,14 +1523,26 @@ async function showMentionNotifications(forceRefresh=false){
   panel.innerHTML='<div class="notification-panel-head"><button class="notification-close" type="button" aria-label="Close notifications">‹</button><h3>Notifications</h3></div><div class="notification-list" id="notificationList"><div class="notification-empty">Loading notifications…</div></div>';
   panel.querySelector('.notification-close').addEventListener('click',()=>{panel.hidden=true;});
   try{
-    const {data,error}=await supabase.from('notifications')
+    const {data:notifications,error}=await supabase.from('notifications')
       .select('id,actor_id,post_id,comment_id,friend_request_id,notification_type,created_at,read_at,profiles!notifications_actor_id_fkey(username,display_name)')
       .eq('recipient_id',currentUserId).order('created_at',{ascending:false}).limit(30);
     if(error)throw error;
     const list=panel.querySelector('#notificationList');
     list.innerHTML='';
-    const unreadIds=(data||[]).filter(item=>!item.read_at).map(item=>item.id);
-    if(!data?.length){list.innerHTML='<div class="notification-empty">No notifications yet.</div>';return;}
+    const unreadIds=(notifications||[]).filter(item=>!item.read_at).map(item=>item.id);
+    const requestIds=[...new Set((notifications||[]).filter(item=>item.notification_type==='friend_request'&&item.friend_request_id).map(item=>item.friend_request_id))];
+    let requestStatuses=new Map();
+    if(requestIds.length){
+      const {data:requests,error:requestError}=await supabase.from('friend_requests')
+        .select('id,status').in('id',requestIds).eq('recipient_id',currentUserId);
+      if(requestError)throw requestError;
+      requestStatuses=new Map((requests||[]).map(request=>[request.id,request.status]));
+    }
+    const data=(notifications||[]).filter(item=>
+      item.notification_type!=='friend_request'||
+      (item.friend_request_id&&requestStatuses.get(item.friend_request_id)==='pending')
+    );
+    if(!data.length){list.innerHTML='<div class="notification-empty">No notifications yet.</div>';}
     data.forEach(item=>{
       const actor=item.profiles||{};
       const card=document.createElement('div');
@@ -1562,8 +1574,10 @@ async function showMentionNotifications(forceRefresh=false){
               .select('id').maybeSingle();
             if(updateError)throw updateError;
             if(!updated?.id)throw new Error('This friend request is no longer available.');
-            message.textContent=status==='accepted'?'You are now friends with '+(actor.display_name||('@'+(actor.username||'member')))+'.':'Friend request declined.';
-            actions.remove();
+            card.remove();
+            if(!list.querySelector('.notification-item')){
+              list.innerHTML='<div class="notification-empty">No notifications yet.</div>';
+            }
             await refreshNotificationCount();
           }catch(error){
             console.error('Friend request response failed:',error);
