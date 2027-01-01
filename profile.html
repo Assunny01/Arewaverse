@@ -1044,6 +1044,13 @@ async function loadSocialProfile(targetId, isOwnProfile) {
   let request = null;
 
   if (canInteract) {
+    const { data: targetAuth, error: targetAuthError } = await supabase
+      .from('profiles').select('id,visibility').eq('id', targetId).maybeSingle();
+    if (targetAuthError) console.warn('Profile visibility could not be checked:', targetAuthError);
+    if (!targetAuth || targetAuth.visibility !== 'public') {
+      actions.innerHTML = '<button class="action" type="button" disabled>Private Profile</button>';
+      return;
+    }
     const [followResult, requestResult] = await Promise.all([
       supabase.from('follows').select('follower_id')
         .eq('follower_id', currentUserId).eq('following_id', targetId).maybeSingle(),
