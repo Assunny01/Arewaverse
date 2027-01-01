@@ -967,12 +967,16 @@ button{font-family:inherit;cursor:pointer}
 .mention-suggestion:hover{background:#142B46}
 .mention-suggestion small{display:block;color:var(--muted);font-size:11px}
 .mention-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#1B3553}
-.notification-panel{position:fixed;z-index:1500;right:16px;top:72px;width:min(380px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#0B1B30;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);padding:12px}
-.notification-panel h3{margin:4px 4px 12px;font-size:15px}
-.notification-item{display:block;padding:12px;border-radius:10px;color:var(--white);text-decoration:none;border-bottom:1px solid var(--line);font-size:13px}
+.notification-panel{position:fixed;inset:0;z-index:3000;width:100%;height:100%;height:100dvh;max-height:none;overflow:hidden;display:flex;flex-direction:column;background:#071729;color:var(--white);border:0;border-radius:0;box-shadow:none;padding:0}
+.notification-panel[hidden]{display:none}
+.notification-panel-head{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#0B1B30;border-bottom:1px solid var(--line)}
+.notification-panel-head h3{margin:0;font-size:19px;font-weight:750}
+.notification-close{width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:#142B46;color:var(--gold);font-size:25px;line-height:1;cursor:pointer}
+.notification-list{flex:1;overflow-y:auto;padding:12px 16px max(24px,env(safe-area-inset-bottom))}
+.notification-item{display:block;padding:16px;border-radius:12px;color:var(--white);text-decoration:none;border-bottom:1px solid var(--line);font-size:14px}
 .notification-item:hover{background:#142B46}
-.notification-item small{display:block;color:var(--muted);margin-top:4px}
-.notification-empty{padding:18px 10px;color:var(--muted);font-size:13px}
+.notification-item small{display:block;color:var(--muted);margin-top:5px}
+.notification-empty{padding:28px 14px;color:var(--muted);font-size:14px}
 
 </style>
 </head>
@@ -1470,17 +1474,26 @@ function initMentionAutocomplete(){
 async function showMentionNotifications(){
   if(!currentUserId){window.location.href='login.html';return;}
   let panel=document.getElementById('mentionNotificationPanel');
-  if(!panel){panel=document.createElement('section');panel.id='mentionNotificationPanel';panel.className='notification-panel';panel.setAttribute('aria-label','Notifications');panel.hidden=true;document.body.append(panel);}
+  if(!panel){
+    panel=document.createElement('section');
+    panel.id='mentionNotificationPanel';
+    panel.className='notification-panel';
+    panel.setAttribute('aria-label','Notifications');
+    panel.hidden=true;
+    document.body.append(panel);
+  }
   if(!panel.hidden){panel.hidden=true;return;}
   panel.hidden=false;
-  panel.innerHTML='<h3>Notifications</h3><div class="notification-empty">Loading notifications…</div>';
+  panel.innerHTML='<div class="notification-panel-head"><button class="notification-close" type="button" aria-label="Close notifications">‹</button><h3>Notifications</h3></div><div class="notification-list" id="notificationList"><div class="notification-empty">Loading notifications…</div></div>';
+  panel.querySelector('.notification-close').addEventListener('click',()=>{panel.hidden=true;});
   try{
     const {data,error}=await supabase.from('notifications')
       .select('id,actor_id,post_id,comment_id,friend_request_id,notification_type,created_at,read_at,profiles!notifications_actor_id_fkey(username,display_name)')
       .eq('recipient_id',currentUserId).order('created_at',{ascending:false}).limit(30);
     if(error)throw error;
-    panel.innerHTML='<h3>Notifications</h3>';
-    if(!data?.length){panel.insertAdjacentHTML('beforeend','<div class="notification-empty">No notifications yet.</div>');return;}
+    const list=panel.querySelector('#notificationList');
+    list.innerHTML='';
+    if(!data?.length){list.innerHTML='<div class="notification-empty">No notifications yet.</div>';return;}
     data.forEach(item=>{
       const actor=item.profiles||{},link=document.createElement('a');
       link.className='notification-item';
@@ -1500,11 +1513,12 @@ async function showMentionNotifications(){
         supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',item.id).eq('recipient_id',currentUserId)
           .then(({error:updateError})=>{if(updateError)console.warn('Notification read status failed:',updateError);});
       }
-      panel.append(link);
+      list.append(link);
     });
   }catch(error){
     console.error('Notifications could not load:',error);
-    panel.innerHTML='<h3>Notifications</h3><div class="notification-empty">Notifications could not load. Please try again.</div>';
+    const list=panel.querySelector('#notificationList');
+    if(list)list.innerHTML='<div class="notification-empty">Notifications could not load. Please try again.</div>';
   }
 }
 
@@ -3354,9 +3368,9 @@ document.addEventListener('click',async event=>{
   window.location.href='profile.html?user_id='+encodeURIComponent(data.id);
 });
 document.getElementById('notificationsBtn')?.addEventListener('click',showMentionNotifications);
-document.addEventListener('click',event=>{
+document.addEventListener('keydown',event=>{
   const panel=document.getElementById('mentionNotificationPanel');
-  if(panel&&!panel.hidden&&!panel.contains(event.target)&&!event.target.closest('#notificationsBtn'))panel.hidden=true;
+  if(event.key==='Escape'&&panel&&!panel.hidden)panel.hidden=true;
 });
 document.getElementById('feedPosts')?.addEventListener('focusin',event=>{
   if(event.target.matches('.comment-input'))attachMentionBox(event.target);
