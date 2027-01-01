@@ -981,7 +981,7 @@ button{font-family:inherit;cursor:pointer}
 .notification-item small{display:block;color:var(--muted);margin-top:5px}
 .notification-empty{padding:28px 14px;color:var(--muted);font-size:14px}
 
-</style>
+.chat-count-badge{display:none;position:absolute;top:-5px;right:-8px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#d94b55;color:#fff;font:700 10px/18px system-ui;text-align:center;border:2px solid #071426}.chat-count-badge.visible{display:block}</style>
 </head>
 
 <body>
@@ -1302,7 +1302,7 @@ button{font-family:inherit;cursor:pointer}
   <a class="active" href="dashboard.html" aria-label="Home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span class="sr-only">Home</span></a>
   <a href="#explore" aria-label="Explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg><span class="sr-only">Explore</span></a>
   <a href="#create" id="createSpaceNav" class="nav-create" aria-label="Create"><span class="create-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-only">Create</span></a>
-  <a href="chat.html" class="nav-chat" aria-label="Chat" title="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg><span class="sr-only">Chat</span></a>
+  <a href="chat.html" class="nav-chat" aria-label="Chat" title="Chat" style="position:relative"><span id="chatCountBadge" class="chat-count-badge" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg><span class="sr-only">Chat</span></a>
   <a href="profile.html" aria-label="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c.5-4.1 3-6.2 7.5-6.2s7 2.1 7.5 6.2"/></svg><span class="sr-only">Profile</span></a>
 </nav>
 
@@ -1373,6 +1373,8 @@ async function loadDashboard(){
   if(user){
     await refreshNotificationCount();
     subscribeToNotifications();
+    await refreshChatCount();
+    subscribeToChatCount();
     const {data:profile} = await supabase
       .from('profiles')
       .select('username, display_name, avatar_url')
@@ -1476,6 +1478,37 @@ function attachMentionBox(input){
 }
 function initMentionAutocomplete(){
   document.querySelectorAll('#postContent,.comment-input').forEach(attachMentionBox);
+}
+
+let chatUnreadChannel=null;
+let chatCountRequest=0;
+function renderChatCount(count){
+ const badge=document.getElementById('chatCountBadge');if(!badge)return;
+ const value=Math.max(0,Number(count)||0);badge.textContent=value>99?'99+':String(value);
+ badge.classList.toggle('visible',value>0);
+}
+async function refreshChatCount(){
+ if(!currentUserId){renderChatCount(0);return;}
+ const request=++chatCountRequest;
+ const {data:conversations,error}=await supabase.from('conversations').select('id,participant_one,participant_two').or('participant_one.eq.'+currentUserId+',participant_two.eq.'+currentUserId);
+ if(error){console.warn('Chat unread count unavailable:',error);return;}
+ const ids=(conversations||[]).map(c=>c.id);if(!ids.length){renderChatCount(0);return;}
+ const [{data:reads,error:readError},{data:messages,error:messageError}]=await Promise.all([
+  supabase.from('conversation_reads').select('conversation_id,last_read_at').eq('user_id',currentUserId).in('conversation_id',ids),
+  supabase.from('messages').select('conversation_id,created_at').in('conversation_id',ids).neq('sender_id',currentUserId).is('deleted_at',null).order('created_at',{ascending:false}).limit(500)
+ ]);
+ if(readError||messageError){console.warn('Chat unread count query failed:',readError||messageError);return;}
+ const readMap=new Map((reads||[]).map(r=>[r.conversation_id,new Date(r.last_read_at).getTime()]));
+ const count=(messages||[]).filter(m=>new Date(m.created_at).getTime()>(readMap.get(m.conversation_id)||0)).length;
+ if(request===chatCountRequest)renderChatCount(count);
+}
+function subscribeToChatCount(){
+ if(!currentUserId)return;
+ if(chatUnreadChannel)supabase.removeChannel(chatUnreadChannel);
+ chatUnreadChannel=supabase.channel('chat-unread-'+currentUserId)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},()=>refreshChatCount())
+  .on('postgres_changes',{event:'*',schema:'public',table:'conversation_reads',filter:'user_id=eq.'+currentUserId},()=>refreshChatCount())
+  .subscribe();
 }
 let notificationRealtimeChannel=null;
 let notificationCountRequest=0;
@@ -3461,8 +3494,10 @@ supabase.auth.onAuthStateChange((_event,session)=>{
   if(nextId!==currentUserId){
     currentUserId=nextId;
     if(notificationRealtimeChannel){supabase.removeChannel(notificationRealtimeChannel);notificationRealtimeChannel=null;}
+    if(chatUnreadChannel){supabase.removeChannel(chatUnreadChannel);chatUnreadChannel=null;}
     renderNotificationCount(0);
-    if(nextId){refreshNotificationCount();subscribeToNotifications();}
+    renderChatCount(0);
+    if(nextId){refreshNotificationCount();subscribeToNotifications();refreshChatCount();subscribeToChatCount();}
   }
 });
 document.addEventListener('keydown',event=>{
