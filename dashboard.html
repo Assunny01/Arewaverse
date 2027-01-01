@@ -2281,8 +2281,9 @@ async function savePostReaction(card,button,reactionType,toggleSame){
   const postId=card.dataset.postId;
   button.disabled=true;
   try{
-    const {data:{user},error:authError}=await supabase.auth.getUser();
+    const {data:{session},error:authError}=await supabase.auth.getSession();
     if(authError) throw authError;
+    const user=session?.user||null;
     if(!user || user.is_anonymous===true){window.location.href='login.html';return;}
     const {data:existing,error:lookupError}=await supabase.from('post_reactions').select('id,reaction_type').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
     if(lookupError) throw lookupError;
@@ -2603,9 +2604,12 @@ const globalSearchResults=document.getElementById('globalSearchResults');
 let globalSearchTimer=null;
 let globalSearchRequest=0;
 const SEARCH_HISTORY_KEY='arewaverse_search_history_v1';
+function getScopedSearchHistoryKey(){
+  return SEARCH_HISTORY_KEY+':'+(currentUserId||'guest');
+}
 function getSearchHistory(){
   try{
-    const value=JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY)||'[]');
+    const value=JSON.parse(localStorage.getItem(getScopedSearchHistoryKey())||'[]');
     return Array.isArray(value)?value.filter(item=>typeof item==='string').slice(0,8):[];
   }catch(_){return [];}
 }
@@ -2627,7 +2631,7 @@ function renderGlobalSearchHistory(){
     });
     const remove=document.createElement('button');remove.type='button';remove.className='search-history-remove';remove.textContent='×';remove.setAttribute('aria-label','Remove '+term+' from search history');
     remove.addEventListener('click',()=>{
-      try{localStorage.setItem(SEARCH_HISTORY_KEY,JSON.stringify(getSearchHistory().filter(item=>item!==term)));}catch(_){}
+      try{localStorage.setItem(getScopedSearchHistoryKey(),JSON.stringify(getSearchHistory().filter(item=>item!==term)));}catch(_){}
       renderGlobalSearchHistory();
     });
     row.append(button,remove);list.appendChild(row);
@@ -2638,7 +2642,7 @@ function saveGlobalSearchHistory(term){
   if(value.length<2)return;
   try{
     const next=[value,...getSearchHistory().filter(item=>item.toLocaleLowerCase()!==value.toLocaleLowerCase())].slice(0,8);
-    localStorage.setItem(SEARCH_HISTORY_KEY,JSON.stringify(next));
+    localStorage.setItem(getScopedSearchHistoryKey(),JSON.stringify(next));
   }catch(_){}
   renderGlobalSearchHistory();
 }
