@@ -967,6 +967,9 @@ button{font-family:inherit;cursor:pointer}
 .mention-suggestion:hover{background:#142B46}
 .mention-suggestion small{display:block;color:var(--muted);font-size:11px}
 .mention-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#1B3553}
+.notification-button{position:relative;overflow:visible}
+.notification-count-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;display:none;align-items:center;justify-content:center;border:2px solid #071729;border-radius:999px;background:#D94B55;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 7px rgba(0,0,0,.3);pointer-events:none}
+.notification-count-badge.visible{display:flex}
 .notification-panel{position:fixed;inset:0;z-index:3000;width:100%;height:100%;height:100dvh;max-height:none;overflow:hidden;display:flex;flex-direction:column;background:#071729;color:var(--white);border:0;border-radius:0;box-shadow:none;padding:0}
 .notification-panel[hidden]{display:none}
 .notification-panel-head{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#0B1B30;border-bottom:1px solid var(--line)}
@@ -1001,6 +1004,7 @@ button{font-family:inherit;cursor:pointer}
   </button>
   <button class="icon-button notification-button" id="notificationsBtn" type="button" aria-label="Notifications">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+    <span id="notificationCountBadge" class="notification-count-badge" aria-hidden="true"></span>
   </button>
   <a class="public-auth-link" id="publicAuthLink" href="login.html" hidden>Log in / Sign up</a>
   <button class="logout-button" id="logoutBtn" type="button">Logout</button>
@@ -1367,6 +1371,8 @@ async function loadDashboard(){
   const feedPromise = loadFeed();
 
   if(user){
+    await refreshNotificationCount();
+    subscribeToNotifications();
     const {data:profile} = await supabase
       .from('profiles')
       .select('username, display_name, avatar_url')
@@ -1471,7 +1477,37 @@ function attachMentionBox(input){
 function initMentionAutocomplete(){
   document.querySelectorAll('#postContent,.comment-input').forEach(attachMentionBox);
 }
-async function showMentionNotifications(){
+let notificationRealtimeChannel=null;
+let notificationCountRequest=0;
+function renderNotificationCount(count){
+  const badge=document.getElementById('notificationCountBadge');
+  const button=document.getElementById('notificationsBtn');
+  if(!badge||!button)return;
+  const value=Math.max(0,Number(count)||0);
+  badge.textContent=value>99?'99+':String(value);
+  badge.classList.toggle('visible',value>0);
+  button.setAttribute('aria-label',value?('Notifications, '+value+' unread'):'Notifications');
+}
+async function refreshNotificationCount(){
+  if(!currentUserId){renderNotificationCount(0);return;}
+  const request=++notificationCountRequest;
+  const {count,error}=await supabase.from('notifications').select('id',{count:'exact',head:true})
+    .eq('recipient_id',currentUserId).is('read_at',null);
+  if(error){console.warn('Unread notification count unavailable:',error);return;}
+  if(request===notificationCountRequest)renderNotificationCount(count||0);
+}
+function subscribeToNotifications(){
+  if(!currentUserId)return;
+  if(notificationRealtimeChannel)supabase.removeChannel(notificationRealtimeChannel);
+  const memberId=currentUserId;
+  notificationRealtimeChannel=supabase.channel('member-notifications-'+memberId)
+    .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'recipient_id=eq.'+memberId},()=>{
+      refreshNotificationCount();
+      const panel=document.getElementById('mentionNotificationPanel');
+      if(panel&&!panel.hidden)showMentionNotifications(true);
+    }).subscribe();
+}
+async function showMentionNotifications(forceRefresh=false){
   if(!currentUserId){window.location.href='login.html';return;}
   let panel=document.getElementById('mentionNotificationPanel');
   if(!panel){
@@ -1482,7 +1518,7 @@ async function showMentionNotifications(){
     panel.hidden=true;
     document.body.append(panel);
   }
-  if(!panel.hidden){panel.hidden=true;return;}
+  if(!forceRefresh&&!panel.hidden){panel.hidden=true;return;}
   panel.hidden=false;
   panel.innerHTML='<div class="notification-panel-head"><button class="notification-close" type="button" aria-label="Close notifications">‹</button><h3>Notifications</h3></div><div class="notification-list" id="notificationList"><div class="notification-empty">Loading notifications…</div></div>';
   panel.querySelector('.notification-close').addEventListener('click',()=>{panel.hidden=true;});
@@ -1493,6 +1529,14 @@ async function showMentionNotifications(){
     if(error)throw error;
     const list=panel.querySelector('#notificationList');
     list.innerHTML='';
+    const unreadIds=(data||[]).filter(item=>!item.read_at).map(item=>item.id);
+    if(unreadIds.length){
+      const readAt=new Date().toISOString();
+      const {error:readError}=await supabase.from('notifications').update({read_at:readAt})
+        .in('id',unreadIds).eq('recipient_id',currentUserId).is('read_at',null);
+      if(readError)console.warn('Could not mark notifications as read:',readError);
+      else{data.forEach(item=>{if(unreadIds.includes(item.id))item.read_at=readAt;});refreshNotificationCount();}
+    }
     if(!data?.length){list.innerHTML='<div class="notification-empty">No notifications yet.</div>';return;}
     data.forEach(item=>{
       const actor=item.profiles||{},link=document.createElement('a');
@@ -1508,10 +1552,8 @@ async function showMentionNotifications(){
         link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' mentioned you in a '+(item.comment_id?'comment':'post')+'.';
       }
       const date=document.createElement('small');date.textContent=formatPostDate(item.created_at);link.append(date);
-      if(!item.read_at){
+      if(item.read_at===null){
         const dot=document.createElement('small');dot.textContent='New';dot.style.color='var(--gold)';link.append(dot);
-        supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',item.id).eq('recipient_id',currentUserId)
-          .then(({error:updateError})=>{if(updateError)console.warn('Notification read status failed:',updateError);});
       }
       list.append(link);
     });
@@ -3368,6 +3410,15 @@ document.addEventListener('click',async event=>{
   window.location.href='profile.html?user_id='+encodeURIComponent(data.id);
 });
 document.getElementById('notificationsBtn')?.addEventListener('click',showMentionNotifications);
+supabase.auth.onAuthStateChange((_event,session)=>{
+  const nextId=session?.user?.id||null;
+  if(nextId!==currentUserId){
+    currentUserId=nextId;
+    if(notificationRealtimeChannel){supabase.removeChannel(notificationRealtimeChannel);notificationRealtimeChannel=null;}
+    renderNotificationCount(0);
+    if(nextId){refreshNotificationCount();subscribeToNotifications();}
+  }
+});
 document.addEventListener('keydown',event=>{
   const panel=document.getElementById('mentionNotificationPanel');
   if(event.key==='Escape'&&panel&&!panel.hidden)panel.hidden=true;
