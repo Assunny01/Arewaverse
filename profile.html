@@ -815,6 +815,11 @@ a { color:inherit; text-decoration:none; }
 
 /* Social profile actions: compact, mobile-first, and consistent with AREWAVERSE. */
 .profile-social-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.incoming-friend-requests{display:grid;gap:9px;min-width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(7,20,38,.45)}
+.incoming-friend-requests>strong{color:var(--gold);font-size:13px}
+.incoming-friend-request{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
+.incoming-friend-request>span{flex:1;min-width:90px}
+
 .profile-social-actions .action{min-height:36px;padding:8px 13px;border-radius:11px;font-size:12px;white-space:nowrap}
 .profile-social-actions .action.primary{background:var(--gold);color:var(--navy)}
 .profile-social-actions .action:disabled{opacity:.55;cursor:wait}
@@ -1044,7 +1049,26 @@ async function loadSocialProfile(targetId, isOwnProfile) {
     followingEl.textContent = String(row?.following_count ?? 0);
   }
   if (isOwnProfile) {
-    actions.hidden = true;
+    actions.hidden = false;
+    if (!currentUserId || !isRegisteredMember) { actions.hidden = true; return; }
+    const { data: incoming, error: incomingError } = await supabase
+      .from('friend_requests')
+      .select('id,requester_id,profiles!friend_requests_requester_id_fkey(username,display_name,avatar_url)')
+      .eq('recipient_id', currentUserId).eq('status', 'pending')
+      .order('created_at', { ascending: false });
+    if (incomingError) {
+      console.warn('Incoming friend requests could not load:', incomingError);
+      actions.innerHTML = '<span class="action" aria-live="polite">Friend requests unavailable</span>';
+      return;
+    }
+    actions.innerHTML = incoming?.length
+      ? '<div class="incoming-friend-requests"><strong>Friend requests (' + incoming.length + ')</strong>' +
+        incoming.map(item => '<div class="incoming-friend-request"><span>' +
+          escapeHtml(item.profiles?.display_name || ('@' + (item.profiles?.username || 'member'))) +
+          '</span><button class="action primary" type="button" data-social-action="accept-own-request" data-request-id="' + item.id + '">Accept</button>' +
+          '<button class="action" type="button" data-social-action="decline-own-request" data-request-id="' + item.id + '">Decline</button></div>').join('') +
+        '</div>'
+      : '';
     return;
   }
   actions.hidden = false;
@@ -1097,11 +1121,19 @@ document.getElementById('socialActions').addEventListener('click', async event =
     window.location.href = 'login.html';
     return;
   }
-  if (!currentProfile || currentProfile.id === currentUserId) return;
+  if (!currentProfile) return;
   const action = button.dataset.socialAction;
   button.disabled = true;
   try {
-    if (action === 'follow') {
+    if (action === 'accept-own-request' || action === 'decline-own-request') {
+      if (currentProfile.id !== currentUserId || !button.dataset.requestId) throw new Error('This request is unavailable.');
+      const { error } = await supabase.from('friend_requests')
+        .update({ status: action === 'accept-own-request' ? 'accepted' : 'declined' })
+        .eq('id', button.dataset.requestId).eq('recipient_id', currentUserId).eq('status', 'pending');
+      if (error) throw error;
+    } else if (currentProfile.id === currentUserId) {
+      return;
+    } else if (action === 'follow') {
       const { error } = await supabase.from('follows').insert({
         follower_id: currentUserId, following_id: currentProfile.id
       });
