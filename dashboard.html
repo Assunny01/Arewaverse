@@ -1530,13 +1530,6 @@ async function showMentionNotifications(forceRefresh=false){
     const list=panel.querySelector('#notificationList');
     list.innerHTML='';
     const unreadIds=(data||[]).filter(item=>!item.read_at).map(item=>item.id);
-    if(unreadIds.length){
-      const readAt=new Date().toISOString();
-      const {error:readError}=await supabase.from('notifications').update({read_at:readAt})
-        .in('id',unreadIds).eq('recipient_id',currentUserId).is('read_at',null);
-      if(readError)console.warn('Could not mark notifications as read:',readError);
-      else{data.forEach(item=>{if(unreadIds.includes(item.id))item.read_at=readAt;});refreshNotificationCount();}
-    }
     if(!data?.length){list.innerHTML='<div class="notification-empty">No notifications yet.</div>';return;}
     data.forEach(item=>{
       const actor=item.profiles||{},link=document.createElement('a');
@@ -1557,6 +1550,12 @@ async function showMentionNotifications(forceRefresh=false){
       }
       list.append(link);
     });
+    if(unreadIds.length){
+      const {error:readError}=await supabase.from('notifications').update({read_at:new Date().toISOString()})
+        .in('id',unreadIds).eq('recipient_id',currentUserId).is('read_at',null);
+      if(readError)console.warn('Could not mark notifications as read:',readError);
+      else refreshNotificationCount();
+    }
   }catch(error){
     console.error('Notifications could not load:',error);
     const list=panel.querySelector('#notificationList');
