@@ -1057,6 +1057,7 @@ async function loadSocialProfile(targetId, isOwnProfile) {
       supabase.from('friend_requests')
         .select('id,requester_id,recipient_id,status')
         .or('and(requester_id.eq.' + currentUserId + ',recipient_id.eq.' + targetId + '),and(requester_id.eq.' + targetId + ',recipient_id.eq.' + currentUserId + ')')
+        .in('status', ['pending','accepted'])
         .maybeSingle()
     ]);
     if (followResult.error) console.warn('Follow relationship could not load:', followResult.error);
