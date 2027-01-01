@@ -3017,7 +3017,7 @@ async function openStory(storyId,sequence=null){
     '<div class="story-modal-content" id="storyMediaContent">Loading Story…</div>'+
     '<div class="story-modal-note">'+escapeText(formatPostDate(story.created_at))+'</div>'+
     '<div class="story-modal-actions">'+
-    (!own&&currentUserId?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
+    (!own?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
     '</div><div class="story-viewers" id="storyViewers" hidden></div>';
   document.getElementById('storyModalBackdrop').hidden=false;
