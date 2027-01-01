@@ -805,6 +805,7 @@ a { color:inherit; text-decoration:none; }
 .photo-action-dialog h3{margin:0 0 14px;font-size:16px}
 .photo-action-dialog button{width:100%;display:flex;align-items:center;gap:12px;padding:13px 10px;border:0;border-top:1px solid rgba(255,255,255,.09);background:transparent;color:inherit;text-align:left;font-size:14px}
 .photo-action-dialog button:disabled{opacity:.4}
+.photo-action-dialog button[hidden]{display:none!important}
 .photo-action-dialog .photo-cancel{justify-content:center;color:#d8b46b}
 .photo-preview-dialog{width:min(94vw,620px);max-width:620px;border:1px solid rgba(216,180,107,.3);border-radius:16px;padding:12px;background:#08192b}
 .photo-preview-dialog::backdrop{background:rgba(0,0,0,.82)}
@@ -987,8 +988,12 @@ function openPhotoActions(kind) {
   const url = kind === 'avatar' ? currentProfile?.avatar_url : currentProfile?.cover_url;
   document.getElementById('photoActionTitle').textContent = kind === 'avatar' ? 'Profile photo' : 'Cover photo';
   document.getElementById('photoViewAction').hidden = !url;
-  document.getElementById('photoUploadAction').hidden = !own;
-  document.getElementById('photoRemoveAction').hidden = !own || !url;
+  const uploadAction = document.getElementById('photoUploadAction');
+  const removeAction = document.getElementById('photoRemoveAction');
+  uploadAction.hidden = !own;
+  removeAction.hidden = !own || !url;
+  uploadAction.style.display = own ? 'flex' : 'none';
+  removeAction.style.display = own && Boolean(url) ? 'flex' : 'none';
   photoActionDialog.showModal();
 }
 document.getElementById('photoCancelAction').addEventListener('click',()=>photoActionDialog.close());
@@ -998,10 +1003,14 @@ document.getElementById('photoViewAction').addEventListener('click',()=>{
   photoActionDialog.close(); photoPreviewImage.src=url; photoPreviewDialog.showModal();
 });
 document.getElementById('photoUploadAction').addEventListener('click',()=>{
+  const ownsProfile = Boolean(currentProfile && currentUserId && currentUserId === currentProfile.id && isRegisteredMember);
+  if (!ownsProfile) { photoActionDialog.close(); return; }
   photoActionDialog.close();
   (activePhotoKind === 'avatar' ? avatarFileInput : coverFileInput).click();
 });
 document.getElementById('photoRemoveAction').addEventListener('click',()=>{
+  const ownsProfile = Boolean(currentProfile && currentUserId && currentUserId === currentProfile.id && isRegisteredMember);
+  if (!ownsProfile) { photoActionDialog.close(); return; }
   photoActionDialog.close();
   if (activePhotoKind === 'avatar') removeAvatarBtn.click();
   else removeCoverPhoto();
