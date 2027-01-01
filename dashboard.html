@@ -2278,7 +2278,7 @@ async function savePostReaction(card,button,reactionType,toggleSame){
   try{
     const {data:{user},error:authError}=await supabase.auth.getUser();
     if(authError) throw authError;
-    if(!user){window.location.href='login.html';return;}
+    if(!user || user.is_anonymous===true){window.location.href='login.html';return;}
     const {data:existing,error:lookupError}=await supabase.from('post_reactions').select('id,reaction_type').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
     if(lookupError) throw lookupError;
     let nextType=reactionType,delta=0,result;
@@ -2314,7 +2314,7 @@ feedPostsElement.addEventListener('pointerdown',event=>{
       try{
         const {data:{user},error}=await supabase.auth.getUser();
         if(error) throw error;
-        if(!user){window.location.href='login.html';return;}
+        if(!user || user.is_anonymous===true){window.location.href='login.html';return;}
         const picker=reactionButton.parentElement.querySelector('.reaction-picker');
         if(picker)picker.hidden=false;
         if(navigator.vibrate)navigator.vibrate(25);
@@ -3006,7 +3006,7 @@ async function openStory(storyId,sequence=null){
   body.innerHTML='<div class="story-progress" aria-label="Story progress">'+activeStorySequence.map((id,index)=>'<span class="story-progress-segment '+(index<=activeStorySequenceIndex?'seen':'')+'"></span>').join('')+'</div>'+
     
     '<div class="story-modal-content" id="storyMediaContent">Loading Story…</div>'+
-    '<div class="story-modal-note">'+escapeText(story.visibility)+' · '+escapeText(formatPostDate(story.created_at))+' · Expires after 24 hours</div>'+
+    '<div class="story-modal-note">'+escapeText(formatPostDate(story.created_at))+'</div>'+
     '<div class="story-modal-actions">'+
     (!own&&currentUserId?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
