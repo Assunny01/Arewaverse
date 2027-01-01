@@ -7,10 +7,10 @@
 <style>
 :root{color-scheme:dark;--bg:#071426;--panel:#10243c;--line:#233b56;--gold:#d8b66d;--muted:#9aabc0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f6fa;font:15px system-ui, sans-serif}header{height:62px;padding:0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);background:#0a1b30;position:sticky;top:0}a{color:var(--gold);text-decoration:none}header strong{letter-spacing:.08em}.layout{max-width:1000px;margin:auto;display:grid;grid-template-columns:320px 1fr;min-height:calc(100dvh - 62px)}aside,main{min-width:0;border-right:1px solid var(--line)}.search{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0a1b30;color:white;margin:14px 0}.list{padding:14px}.person{width:100%;display:block;text-align:left;background:var(--panel);border:1px solid var(--line);color:white;border-radius:12px;padding:13px;margin:7px 0;cursor:pointer}.person small{display:block;color:var(--muted);margin-top:4px}.chat{height:calc(100dvh - 62px);display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0%,#10243b 0%,#071426 55%)}.empty{margin:auto;text-align:center;color:var(--muted);padding:24px}.messages{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}.bubble{position:relative;max-width:min(78%,520px);padding:12px 15px;border-radius:18px 18px 18px 5px;background:#142b45;border:1px solid rgba(216,182,109,.13);align-self:flex-start;overflow-wrap:anywhere;line-height:1.5;box-shadow:0 5px 15px rgba(0,0,0,.12)}.bubble.mine{align-self:flex-end;border-radius:18px 18px 5px 18px;background:linear-gradient(145deg,#294663,#203851);border-color:rgba(216,182,109,.22)}.bubble .sender-label{display:block;color:var(--gold);font-size:10px;font-weight:700;margin-bottom:4px}.bubble small{display:block;color:#aabbd0;font-size:10px;margin-top:7px;text-align:right}.chat-head{display:flex;align-items:center;gap:11px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(10,27,48,.96);min-height:72px}.chat-peer-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#173b63;display:grid;place-items:center;color:var(--gold);font-weight:800;flex:0 0 42px}.chat-peer-meta{min-width:0;display:flex;flex-direction:column;gap:3px}.chat-peer-meta strong{font-size:15px}.chat-peer-meta small{font-size:11px;color:var(--muted)}.composer{display:flex;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#0a1b30}.composer input{flex:1;min-width:0;padding:14px 15px;border:1px solid var(--line);border-radius:20px;background:#0a1b30;color:white;font:inherit}.composer button,.primary{border:0;border-radius:16px;background:var(--gold);color:#071426;font-weight:700;padding:0 20px;cursor:pointer}.hint{color:var(--muted);font-size:12px;padding:0 14px 12px}#notice{color:var(--gold);padding:8px 14px;font-size:13px}@media(max-width:650px){.layout{display:block}aside{border-right:0;border-bottom:1px solid var(--line)}main{display:none}.layout.open main{display:block}.layout.open aside{display:none}.chat{height:calc(100dvh - 62px)}}
-</style></head>
+.message-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.message-tools button{border:1px solid rgba(216,182,109,.2);border-radius:9px;background:rgba(7,20,38,.5);color:#dce6f2;padding:5px 8px;font-size:11px;cursor:pointer}.message-tools button:hover{border-color:var(--gold);color:var(--gold)}.reply-quote{border-left:3px solid var(--gold);padding:6px 9px;margin:0 0 8px;background:rgba(7,20,38,.35);border-radius:5px;color:#c5d2e1;font-size:12px}.message-edited{font-size:10px;color:#d8b66d;margin-left:5px}.reaction-line{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.reaction-pill{border-radius:999px;background:#0b1d31;border:1px solid var(--line);padding:3px 8px;font-size:11px}.reply-compose-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;background:#122a43;border-top:1px solid var(--line);font-size:12px;color:var(--gold)}.reply-compose-bar[hidden]{display:none!important}</style></head>
 <body>
 <header><button id="chatBackButton" type="button" aria-label="Back to inbox" title="Back to inbox" style="border:0;background:transparent;color:var(--gold);font-size:22px;padding:8px;cursor:pointer">←</button><strong id="chatHeaderTitle" style="font-size:14px;color:#f4f6fa">INBOX</strong></header>
-<div class="layout" id="layout"><aside><div class="list"><h2 style="margin:4px 0">Messages</h2><input id="search" class="search" placeholder="Find a member by username"><div id="people"></div><p class="hint">Search for a member to start a private conversation.</p></div></aside><main><div class="chat"><div id="chatTitle" class="chat-head"><span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span></div><div class="messages" id="messages"><div class="empty">Your private conversations will appear here.</div></div><div id="notice"></div><form id="composer" class="composer" hidden><input id="messageText" maxlength="5000" placeholder="Write a message…" autocomplete="off"><button type="submit">Send</button></form></div></main></div>
+<div class="layout" id="layout"><aside><div class="list"><h2 style="margin:4px 0">Messages</h2><input id="search" class="search" placeholder="Find a member by username"><div id="people"></div><p class="hint">Search for a member to start a private conversation.</p></div></aside><main><div class="chat"><div id="chatTitle" class="chat-head"><span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span></div><div class="messages" id="messages"><div class="empty">Your private conversations will appear here.</div></div><div id="notice"></div><div id="replyComposeBar" class="reply-compose-bar" hidden><span id="replyComposeText">Replying to message</span><button type="button" id="cancelReply" style="background:transparent;border:0;color:var(--gold)">Cancel</button></div><form id="composer" class="composer" hidden><input id="messageText" maxlength="5000" placeholder="Write a message…" autocomplete="off"><button type="submit">Send</button></form></div></main></div>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const IS_DEV_PREVIEW=window.location.hostname.startsWith('deploy-preview-');
@@ -31,11 +31,70 @@ async function markConversationRead(){
  const {error}=await db.from('conversation_reads').upsert({conversation_id:activeId,user_id:me.id,last_read_at:now},{onConflict:'conversation_id,user_id'});
  if(error)notice('Could not update read status: '+error.message);
 }
-async function loadMessages(){const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,story_id').eq('conversation_id',activeId).is('deleted_at',null).order('created_at',{ascending:true}).limit(200);if(error){notice(error.message);return}await markConversationRead();$('messages').innerHTML=(data||[]).map(m=>'<div class="bubble '+(m.sender_id===me.id?'mine':'')+'"><span class="sender-label">'+(m.sender_id===me.id?'You':esc($('chatTitle').querySelector('strong')?.textContent||'Member'))+'</span>'+(m.story_id?'<small>Story reply</small>':'')+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'</small></div>').join('')||'<div class="empty">Say hello to start the conversation.</div>';$('messages').scrollTop=$('messages').scrollHeight}
+
+let replyingToMessageId=null;
+async function loadMessages(){
+ const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,edited_at,deleted_at,story_id,reply_to_message_id').eq('conversation_id',activeId).is('deleted_at',null).order('created_at',{ascending:true}).limit(200);
+ if(error){notice(error.message);return}
+ await markConversationRead();
+ const rows=data||[],ids=rows.map(m=>m.id);
+ let reactions=[];
+ if(ids.length){const result=await db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids);if(!result.error)reactions=result.data||[];}
+ const parents=[...new Set(rows.map(m=>m.reply_to_message_id).filter(Boolean))];
+ let parentMap=new Map();
+ if(parents.length){const result=await db.from('messages').select('id,content,deleted_at').in('id',parents);if(!result.error)parentMap=new Map((result.data||[]).map(m=>[m.id,m]));}
+ $('messages').innerHTML=rows.map(m=>{
+  const mine=m.sender_id===me.id;
+  const parent=m.reply_to_message_id?parentMap.get(m.reply_to_message_id):null;
+  const quote=parent?'<div class="reply-quote">'+esc(parent.deleted_at?'Message deleted':parent.content.slice(0,140))+'</div>':'';
+  const mineReactions=reactions.filter(r=>r.message_id===m.id);
+  const reactionLine=mineReactions.length?'<div class="reaction-line">'+mineReactions.map(r=>'<span class="reaction-pill">'+({like:'👍',love:'❤️',insightful:'💡',support:'🤝'}[r.reaction]||'👍')+'</span>').join('')+'</div>':'';
+  const tools='<div class="message-tools"><button type="button" data-action="reply" data-id="'+m.id+'">Reply</button><button type="button" data-action="react" data-id="'+m.id+'">React</button>'+(mine?'<button type="button" data-action="edit" data-id="'+m.id+'">Edit</button>':'')+'<button type="button" data-action="delete-me" data-id="'+m.id+'">Delete for me</button>'+(mine?'<button type="button" data-action="delete-everyone" data-id="'+m.id+'">Delete for everyone</button>':'')+'</div>';
+  return '<div class="bubble '+(mine?'mine':'')+'" data-message-id="'+m.id+'"><span class="sender-label">'+(mine?'You':esc($('chatTitle').querySelector('strong')?.textContent||'Member'))+'</span>'+quote+'<span class="bubble-content">'+esc(m.content)+'</span>'+(m.edited_at?'<span class="message-edited">edited</span>':'')+(m.story_id?'<small>Story reply</small>':'')+reactionLine+'<small>'+new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'</small>'+tools+'</div>';
+ }).join('')||'<div class="empty">Say hello to start the conversation.</div>';
+ $('messages').scrollTop=$('messages').scrollHeight;
+}
+async function handleMessageAction(action,id){
+ const row=document.querySelector('[data-message-id="'+id+'"]');if(!row)return;
+ if(action==='reply'){
+  replyingToMessageId=id;
+  const text=row.querySelector('.bubble-content')?.textContent||'message';
+  $('replyComposeText').textContent='Replying to: '+text.slice(0,90);
+  $('replyComposeBar').hidden=false;$('messageText').focus();return;
+ }
+ if(action==='delete-me'){
+  if(!confirm('Delete this message from your view only?'))return;
+  const {error}=await db.from('message_hidden_for').insert({message_id:id,user_id:me.id});
+  if(error){notice(error.message);return;}notice('Message deleted from your view.');await loadMessages();return;
+ }
+ if(action==='delete-everyone'){
+  if(!confirm('Delete this message for everyone?'))return;
+  const {error}=await db.from('messages').update({deleted_at:new Date().toISOString()}).eq('id',id).eq('sender_id',me.id);
+  if(error){notice(error.message);return;}notice('Message deleted for everyone.');await loadMessages();return;
+ }
+ if(action==='edit'){
+  const current=row.querySelector('.bubble-content')?.textContent||'';
+  const edited=prompt('Edit your message:',current);if(edited===null)return;
+  if(!edited.trim()){notice('Message cannot be empty.');return;}
+  const {error}=await db.from('messages').update({content:edited.trim(),edited_at:new Date().toISOString()}).eq('id',id).eq('sender_id',me.id);
+  if(error){notice(error.message);return;}notice('Message updated.');await loadMessages();return;
+ }
+ if(action==='react'){
+  const options=['like','love','insightful','support'];
+  const answer=prompt('Choose reaction: 1 Like, 2 Love, 3 Insightful, 4 Support','1');
+  if(answer===null)return;const reaction=options[Number(answer)-1];
+  if(!reaction){notice('Choose 1, 2, 3 or 4.');return;}
+  const {error}=await db.from('message_reactions').upsert({message_id:id,user_id:me.id,reaction},{onConflict:'message_id,user_id'});
+  if(error){notice(error.message);return;}await loadMessages();
+ }
+}
+$('messages').addEventListener('click',event=>{const button=event.target.closest('button[data-action]');if(button)handleMessageAction(button.dataset.action,button.dataset.id);});
+$('cancelReply').addEventListener('click',()=>{replyingToMessageId=null;$('replyComposeBar').hidden=true;});
+
 function backToInbox(){if(messageChannel){db.removeChannel(messageChannel);messageChannel=null;}activeId=null;activePeer=null;$('layout').classList.remove('open');$('composer').hidden=true;$('messageText').value='';$('messages').innerHTML='<div class="empty">Choose a conversation to view messages.</div>';$('chatTitle').innerHTML='<span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span>';notice('');loadConversations();}
 window.addEventListener('popstate',()=>{if(activeId){backToInbox();history.replaceState({arewaverseChatInbox:true},'', 'chat.html');}});
 $('chatBackButton').addEventListener('click',()=>{if(activeId&&history.state?.arewaverseChatConversation){history.back();}else{backToInbox();history.replaceState({arewaverseChatInbox:true},'', 'chat.html');}});
 $('search').addEventListener('input',()=>{clearTimeout(window.searchTimer);window.searchTimer=setTimeout(searchPeople,250)});
-$('composer').addEventListener('submit',async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeId)return;const btn=$('composer').querySelector('button');btn.disabled=true;const {error}=await db.from('messages').insert({conversation_id:activeId,sender_id:me.id,content});btn.disabled=false;if(error){notice(error.message);return}$('messageText').value='';notice('');await loadMessages()});
+$('composer').addEventListener('submit',async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeId)return;const btn=$('composer').querySelector('button');btn.disabled=true;const {error}=await db.from('messages').insert({conversation_id:activeId,sender_id:me.id,content,reply_to_message_id:replyingToMessageId});btn.disabled=false;if(error){notice(error.message);return}$('messageText').value='';replyingToMessageId=null;$('replyComposeBar').hidden=true;notice('');await loadMessages()});
 init();
 </script></body></html>
