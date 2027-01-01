@@ -1064,7 +1064,7 @@ async function loadSocialProfile(targetId, isOwnProfile) {
     actions.innerHTML = incoming?.length
       ? '<div class="incoming-friend-requests"><strong>Friend requests (' + incoming.length + ')</strong>' +
         incoming.map(item => '<div class="incoming-friend-request"><span>' +
-          escapeHtml(item.profiles?.display_name || ('@' + (item.profiles?.username || 'member'))) +
+          escapeProfileText(item.profiles?.display_name || ('@' + (item.profiles?.username || 'member'))) +
           '</span><button class="action primary" type="button" data-social-action="accept-own-request" data-request-id="' + item.id + '">Accept</button>' +
           '<button class="action" type="button" data-social-action="decline-own-request" data-request-id="' + item.id + '">Decline</button></div>').join('') +
         '</div>'
