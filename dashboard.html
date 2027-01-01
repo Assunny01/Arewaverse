@@ -3127,6 +3127,25 @@ let storyHistoryEntryActive=false;
 let activeStorySequence=[];
 let activeStorySequenceIndex=0;
 let storyAdvanceTimer=null;
+let storyPlaybackPaused=false;
+function pauseStoryPlayback(){
+  storyPlaybackPaused=true;
+  window.clearTimeout(storyAdvanceTimer);
+  storyAdvanceTimer=null;
+}
+function resumeStoryPlayback(){
+  storyPlaybackPaused=false;
+  if(!activeStoryId||document.getElementById('storyModalBackdrop').hidden)return;
+  const media=document.getElementById('storyMediaContent')?.querySelector('video,audio');
+  if(media)return;
+  window.clearTimeout(storyAdvanceTimer);
+  storyAdvanceTimer=window.setTimeout(()=>{
+    if(storyPlaybackPaused||!activeStoryId)return;
+    const nextIndex=activeStorySequenceIndex+1;
+    if(nextIndex<activeStorySequence.length)openStory(activeStorySequence[nextIndex],activeStorySequence);
+    else closeStoryModal();
+  },7000);
+}
 function closeStoryModal(fromPopState=false){
   window.clearTimeout(storyAdvanceTimer);
   storyAdvanceTimer=null;
@@ -3211,8 +3230,14 @@ async function openStory(storyId,sequence=null){
   const storyMedia=mediaContainer.querySelector('video,audio');
   if(storyMedia){
     storyMedia.addEventListener('ended',advanceThisStory,{once:true});
-  }else{
+  }else if(!storyPlaybackPaused){
     storyAdvanceTimer=window.setTimeout(advanceThisStory,7000);
+  }
+
+  const replyInput=document.getElementById('storyReplyText');
+  if(replyInput){
+    replyInput.addEventListener('focus',pauseStoryPlayback);
+    replyInput.addEventListener('blur',resumeStoryPlayback);
   }
 
   if(!own&&currentUserId){
@@ -3470,6 +3495,17 @@ document.getElementById('storyModalBackdrop')?.addEventListener('click',event=>{
 });
 let storyTouchStartX=0,storyTouchStartY=0;
 const storyViewer=document.getElementById('storyModalBackdrop');
+storyViewer?.addEventListener('pointerdown',event=>{
+  if(storyViewer.hidden||event.target.closest('button,textarea,input,select,audio,video'))return;
+  pauseStoryPlayback();
+});
+storyViewer?.addEventListener('pointerup',event=>{
+  if(storyViewer.hidden||event.target.closest('button,textarea,input,select,audio,video'))return;
+  if(!document.getElementById('storyReplyText')?.matches(':focus'))resumeStoryPlayback();
+});
+storyViewer?.addEventListener('pointercancel',()=>{
+  if(!document.getElementById('storyReplyText')?.matches(':focus'))resumeStoryPlayback();
+});
 storyViewer?.addEventListener('touchstart',event=>{
   if(storyViewer.hidden||!event.touches?.length)return;
   storyTouchStartX=event.touches[0].clientX;storyTouchStartY=event.touches[0].clientY;
