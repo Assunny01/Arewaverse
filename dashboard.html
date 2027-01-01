@@ -1472,10 +1472,11 @@ async function showMentionNotifications(){
   let panel=document.getElementById('mentionNotificationPanel');
   if(!panel){panel=document.createElement('section');panel.id='mentionNotificationPanel';panel.className='notification-panel';panel.setAttribute('aria-label','Notifications');panel.hidden=true;document.body.append(panel);}
   if(!panel.hidden){panel.hidden=true;return;}
-  panel.hidden=false;panel.innerHTML='<h3>Notifications</h3><div class="notification-empty">Loading notifications…</div>';
+  panel.hidden=false;
+  panel.innerHTML='<h3>Notifications</h3><div class="notification-empty">Loading notifications…</div>';
   try{
     const {data,error}=await supabase.from('notifications')
-      .select('id,actor_id,post_id,comment_id,created_at,read_at,profiles!notifications_actor_id_fkey(username,display_name)')
+      .select('id,actor_id,post_id,comment_id,friend_request_id,notification_type,created_at,read_at,profiles!notifications_actor_id_fkey(username,display_name)')
       .eq('recipient_id',currentUserId).order('created_at',{ascending:false}).limit(30);
     if(error)throw error;
     panel.innerHTML='<h3>Notifications</h3>';
@@ -1483,8 +1484,16 @@ async function showMentionNotifications(){
     data.forEach(item=>{
       const actor=item.profiles||{},link=document.createElement('a');
       link.className='notification-item';
-      link.href=item.post_id?'dashboard.html?post_id='+encodeURIComponent(item.post_id):'dashboard.html';
-      link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' mentioned you in a '+(item.comment_id?'comment':'post')+'.';
+      if(item.notification_type==='friend_request'&&item.friend_request_id){
+        link.href='profile.html';
+        link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' sent you a friend request.';
+      }else if(item.notification_type==='friend_request_accepted'&&item.friend_request_id){
+        link.href='profile.html?user_id='+encodeURIComponent(item.actor_id);
+        link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' accepted your friend request.';
+      }else{
+        link.href=item.post_id?'dashboard.html?post_id='+encodeURIComponent(item.post_id):'dashboard.html';
+        link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' mentioned you in a '+(item.comment_id?'comment':'post')+'.';
+      }
       const date=document.createElement('small');date.textContent=formatPostDate(item.created_at);link.append(date);
       if(!item.read_at){
         const dot=document.createElement('small');dot.textContent='New';dot.style.color='var(--gold)';link.append(dot);
@@ -1493,7 +1502,10 @@ async function showMentionNotifications(){
       }
       panel.append(link);
     });
-  }catch(error){console.error('Notifications could not load:',error);panel.innerHTML='<h3>Notifications</h3><div class="notification-empty">Notifications could not load. Please try again.</div>';}
+  }catch(error){
+    console.error('Notifications could not load:',error);
+    panel.innerHTML='<h3>Notifications</h3><div class="notification-empty">Notifications could not load. Please try again.</div>';
+  }
 }
 
 function formatPostDate(value){
