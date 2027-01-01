@@ -981,7 +981,14 @@ button{font-family:inherit;cursor:pointer}
 .notification-item small{display:block;color:var(--muted);margin-top:5px}
 .notification-empty{padding:28px 14px;color:var(--muted);font-size:14px}
 
-.nav-chat{position:relative;overflow:visible}.chat-count-badge{display:none;position:absolute;top:-7px;right:calc(50% - 19px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#d94b55;color:#fff;font:700 10px/18px system-ui;text-align:center;border:2px solid #071426;box-shadow:0 2px 7px rgba(0,0,0,.3);pointer-events:none;z-index:2}.chat-count-badge.visible{display:block}</style>
+.nav-chat{position:relative;overflow:visible}.chat-count-badge{display:none;position:absolute;top:-7px;right:calc(50% - 19px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#d94b55;color:#fff;font:700 10px/18px system-ui;text-align:center;border:2px solid #071426;box-shadow:0 2px 7px rgba(0,0,0,.3);pointer-events:none;z-index:2}.chat-count-badge.visible{display:block}.story-reply-composer{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0B1B30}
+.story-reply-composer label{font-size:12px;color:var(--gold);font-weight:700}
+.story-reply-composer textarea{width:100%;resize:vertical;min-height:58px;max-height:130px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#10233B;color:var(--white);font:inherit;font-size:13px;line-height:1.5;outline:none}
+.story-reply-composer textarea:focus{border-color:var(--gold)}
+.story-reply-footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.story-reply-footer [role=status]{min-width:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.story-reply-footer button:disabled{opacity:.55;cursor:wait}
+</style>
 </head>
 
 <body>
@@ -3166,7 +3173,9 @@ async function openStory(storyId,sequence=null){
     '<div class="story-modal-actions">'+
     (!own?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
-    '</div><div class="story-viewers" id="storyViewers" hidden></div>';
+    '</div>'+
+    (!own?'<form class="story-reply-composer" id="storyReplyForm"><label for="storyReplyText">Reply to this Story</label><textarea id="storyReplyText" maxlength="5000" rows="2" placeholder="Write a private reply…" required></textarea><div class="story-reply-footer"><span id="storyReplyStatus" role="status"></span><button class="story-small-button" id="sendStoryReply" type="submit">Send reply</button></div></form>':'')+
+    '<div class="story-viewers" id="storyViewers" hidden></div>';
   document.getElementById('storyModalBackdrop').hidden=false;
   document.getElementById('closeStoryModal')?.focus();
 
@@ -3296,6 +3305,33 @@ async function openStory(storyId,sequence=null){
       react.addEventListener(type,()=>window.clearTimeout(storyHoldTimer)));
     react.addEventListener('contextmenu',event=>event.preventDefault());
   }
+  const replyForm=document.getElementById('storyReplyForm');
+  if(replyForm)replyForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const status=document.getElementById('storyReplyStatus');
+    const button=document.getElementById('sendStoryReply');
+    const content=document.getElementById('storyReplyText').value.trim();
+    if(!content)return;
+    button.disabled=true;status.textContent='Sending…';
+    try{
+      const {data:authData,error:authError}=await supabase.auth.getSession();
+      if(authError)throw authError;
+      const user=authData?.session?.user;
+      if(!user||user.is_anonymous===true){window.location.href='login.html';return;}
+      const {data:conversationId,error:conversationError}=await supabase.rpc('start_direct_conversation',{p_other_user_id:story.author_id});
+      if(conversationError)throw conversationError;
+      const {error:messageError}=await supabase.from('messages').insert({
+        conversation_id:conversationId,sender_id:user.id,content,story_id:story.id
+      });
+      if(messageError)throw messageError;
+      status.textContent='Reply sent. Opening chat…';
+      window.location.href='chat.html?conversation_id='+encodeURIComponent(conversationId);
+    }catch(error){
+      console.error('Story reply failed:',error);
+      status.textContent=error.message||'Could not send your reply. Please try again.';
+      button.disabled=false;
+    }
+  });
   const viewers=document.getElementById('storyViewersButton');
   if(viewers)viewers.addEventListener('click',async()=>{
     const panel=document.getElementById('storyViewers');
