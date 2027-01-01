@@ -811,6 +811,16 @@ a { color:inherit; text-decoration:none; }
 .photo-preview-dialog img{display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:9px}
 .photo-preview-dialog button{display:block;margin:8px 0 0 auto;border:0;background:transparent;color:#d8b46b;padding:8px 12px}
 
+
+/* Social profile actions: compact, mobile-first, and consistent with AREWAVERSE. */
+.profile-social-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.profile-social-actions .action{min-height:36px;padding:8px 13px;border-radius:11px;font-size:12px;white-space:nowrap}
+.profile-social-actions .action.primary{background:var(--gold);color:var(--navy)}
+.profile-social-actions .action:disabled{opacity:.55;cursor:wait}
+.profile-social-actions[hidden]{display:none!important}
+.profile-stat-social{cursor:default}
+@media(max-width:600px){.profile-social-actions{gap:6px}.profile-social-actions .action{min-height:34px;padding:7px 10px;font-size:11px}}
+
 </style>
 </head>
 
@@ -849,12 +859,21 @@ a { color:inherit; text-decoration:none; }
 
       <div class="profile-actions profile-primary-actions">
         <button class="action primary icon-action" id="shareBtn" type="button" aria-label="Share profile" title="Share profile"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg></button>
+        <div id="socialActions" class="profile-social-actions" hidden aria-label="Member actions"></div>
       </div>
 
       <div class="profile-stats" aria-label="Profile statistics">
         <div class="profile-stat">
           <strong id="contributionCount">—</strong>
           <span>CONTRIBUTIONS</span>
+        </div>
+        <div class="profile-stat profile-stat-social">
+          <strong id="followersCount">—</strong>
+          <span>FOLLOWERS</span>
+        </div>
+        <div class="profile-stat profile-stat-social">
+          <strong id="followingCount">—</strong>
+          <span>FOLLOWING</span>
         </div>
       </div>
 
@@ -941,6 +960,7 @@ const supabase = createClient(
 
 let currentProfile = null;
 let currentUserId = null;
+let isRegisteredMember = false;
 let activeEditField = null;
 let editHistoryOpen = false;
 
@@ -997,6 +1017,117 @@ profileCover.addEventListener('click',event=>{
 });
 changeAvatarBtn.addEventListener('click',()=>openPhotoActions('avatar'));
 changeCoverBtn.addEventListener('click',()=>openPhotoActions('cover'));
+
+
+async function loadSocialProfile(targetId, isOwnProfile) {
+  const actions = document.getElementById('socialActions');
+  const followersEl = document.getElementById('followersCount');
+  const followingEl = document.getElementById('followingCount');
+  if (isOwnProfile) {
+    actions.hidden = true;
+    return;
+  }
+  actions.hidden = false;
+  const canInteract = Boolean(currentUserId && isRegisteredMember);
+  let isFollowing = false;
+  let request = null;
+
+  if (canInteract) {
+    const [followResult, requestResult] = await Promise.all([
+      supabase.from('follows').select('follower_id')
+        .eq('follower_id', currentUserId).eq('following_id', targetId).maybeSingle(),
+      supabase.from('friend_requests')
+        .select('id,requester_id,recipient_id,status')
+        .or('and(requester_id.eq.' + currentUserId + ',recipient_id.eq.' + targetId + '),and(requester_id.eq.' + targetId + ',recipient_id.eq.' + currentUserId + ')')
+        .maybeSingle()
+    ]);
+    if (followResult.error) console.warn('Follow relationship could not load:', followResult.error);
+    if (requestResult.error) console.warn('Friend request could not load:', requestResult.error);
+    isFollowing = Boolean(followResult.data);
+    request = requestResult.data || null;
+  }
+
+  const followLabel = isFollowing ? 'Following' : 'Follow';
+  let friendMarkup = '<button class="action" type="button" data-social-action="add-friend">Add Friend</button>';
+  if (request?.status === 'accepted') {
+    friendMarkup = '<button class="action" type="button" disabled aria-label="You are friends">Friends</button>';
+  } else if (request?.status === 'pending' && request.requester_id === currentUserId) {
+    friendMarkup = '<button class="action" type="button" data-social-action="cancel-request">Request Sent</button>';
+  } else if (request?.status === 'pending' && request.recipient_id === currentUserId) {
+    friendMarkup = '<button class="action primary" type="button" data-social-action="accept-request">Accept</button><button class="action" type="button" data-social-action="decline-request">Decline</button>';
+  }
+  actions.innerHTML =
+    '<button class="action ' + (isFollowing ? '' : 'primary') + '" type="button" data-social-action="' + (isFollowing ? 'unfollow' : 'follow') + '">' + followLabel + '</button>' +
+    friendMarkup +
+    '<button class="action" type="button" data-social-action="message">Message</button>';
+
+  const { data: counts, error: countError } = await supabase.rpc('get_profile_follow_counts', { p_profile_id: targetId });
+  if (countError) {
+    console.warn('Profile follow counts could not load:', countError);
+    followersEl.textContent = '—';
+    followingEl.textContent = '—';
+  } else {
+    const row = Array.isArray(counts) ? counts[0] : counts;
+    followersEl.textContent = String(row?.followers_count ?? 0);
+    followingEl.textContent = String(row?.following_count ?? 0);
+  }
+}
+
+document.getElementById('socialActions').addEventListener('click', async event => {
+  const button = event.target.closest('[data-social-action]');
+  if (!button) return;
+  if (!isRegisteredMember || !currentUserId) {
+    window.location.href = 'login.html';
+    return;
+  }
+  if (!currentProfile || currentProfile.id === currentUserId) return;
+  const action = button.dataset.socialAction;
+  button.disabled = true;
+  try {
+    if (action === 'follow') {
+      const { error } = await supabase.from('follows').insert({
+        follower_id: currentUserId, following_id: currentProfile.id
+      });
+      if (error && error.code !== '23505') throw error;
+    } else if (action === 'unfollow') {
+      const { error } = await supabase.from('follows').delete()
+        .eq('follower_id', currentUserId).eq('following_id', currentProfile.id);
+      if (error) throw error;
+    } else if (action === 'add-friend') {
+      const { error } = await supabase.from('friend_requests').insert({
+        requester_id: currentUserId, recipient_id: currentProfile.id, status: 'pending'
+      });
+      if (error && error.code !== '23505') throw error;
+    } else if (action === 'cancel-request' || action === 'decline-request') {
+      const { error } = await supabase.from('friend_requests').delete()
+        .eq('id', button.closest('#socialActions') ? (await supabase.from('friend_requests').select('id')
+          .or('and(requester_id.eq.' + currentUserId + ',recipient_id.eq.' + currentProfile.id + '),and(requester_id.eq.' + currentProfile.id + ',recipient_id.eq.' + currentUserId + ')')
+          .eq('status', 'pending').maybeSingle()).data?.id : '');
+      if (error) throw error;
+    } else if (action === 'accept-request') {
+      const { data: pending, error: lookupError } = await supabase.from('friend_requests').select('id')
+        .eq('requester_id', currentProfile.id).eq('recipient_id', currentUserId)
+        .eq('status', 'pending').maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!pending?.id) throw new Error('This friend request is no longer available.');
+      const { error } = await supabase.from('friend_requests').update({ status: 'accepted' }).eq('id', pending.id);
+      if (error) throw error;
+    } else if (action === 'message') {
+      const { data: conversationId, error } = await supabase.rpc('start_direct_conversation', {
+        p_other_user_id: currentProfile.id
+      });
+      if (error) throw error;
+      window.location.href = 'chat.html?conversation_id=' + encodeURIComponent(conversationId) +
+        '&user_id=' + encodeURIComponent(currentProfile.id);
+      return;
+    }
+    await loadSocialProfile(currentProfile.id, false);
+  } catch (error) {
+    console.error('Profile social action failed:', error);
+    alert(error.message || 'Could not complete this action. Please try again.');
+    button.disabled = false;
+  }
+});
 
 function formatNextChange(timestamp, days) {
   if (!timestamp) return '';
@@ -1363,6 +1494,7 @@ async function loadProfile() {
 
   currentProfile = profile;
   currentUserId = user?.id || null;
+  isRegisteredMember = Boolean(user && !user.is_anonymous);
   const isOwnProfile = Boolean(currentUserId && currentUserId === profile.id);
   avatarWrap.classList.toggle('owner', isOwnProfile);
   profileCover.classList.toggle('owner', isOwnProfile);
@@ -1417,6 +1549,8 @@ async function loadProfile() {
   } else {
     showAvatarFallback();
   }
+
+  await loadSocialProfile(profile.id, isOwnProfile);
 
   status.textContent = isOwnProfile ? 'Profile loaded successfully.' : 'Member profile loaded successfully.';
 
