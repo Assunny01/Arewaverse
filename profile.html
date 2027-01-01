@@ -827,6 +827,16 @@ a { color:inherit; text-decoration:none; }
 .profile-stat-social{cursor:default}
 @media(max-width:600px){.profile-social-actions{gap:6px}.profile-social-actions .action{min-height:34px;padding:7px 10px;font-size:11px}}
 
+.profile-stat-button{font:inherit;color:inherit;text-align:center;cursor:pointer;background:linear-gradient(145deg,rgba(216,180,107,.09),rgba(7,20,38,.34));transition:border-color .18s ease,background .18s ease}
+.profile-stat-button:hover,.profile-stat-button:focus-visible{border-color:rgba(216,180,107,.65);background:rgba(216,180,107,.13);outline:none}
+.social-list-modal[hidden]{display:none!important}.social-list-modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);display:grid;place-items:center;padding:16px}
+.social-list-panel{width:min(100%,480px);max-height:min(82vh,680px);display:flex;flex-direction:column;background:linear-gradient(150deg,#102945,#08182b);border:1px solid rgba(216,180,107,.45);border-radius:20px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.social-list-heading{display:flex;align-items:center;justify-content:space-between;padding:17px 19px;border-bottom:1px solid rgba(216,180,107,.2)}
+.social-list-heading h2{margin:0;color:var(--gold);font-size:18px}.social-list-heading button{width:35px;height:35px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--white);font-size:23px}
+.social-list-content{overflow:auto;padding:10px 15px 16px}.social-member{display:flex;align-items:center;gap:12px;padding:11px 5px;border-bottom:1px solid rgba(234,240,248,.08)}
+.social-member img,.social-member-avatar{width:43px;height:43px;flex:0 0 43px;border-radius:50%;object-fit:cover;background:#173B63;display:grid;place-items:center;color:var(--gold);font-weight:800}
+.social-member-name{min-width:0;display:flex;flex-direction:column;gap:3px}.social-member-name strong{font-size:14px}.social-member-name small{color:var(--muted);font-size:12px}
+.social-member a{margin-left:auto;color:var(--gold);font-size:12px;font-weight:700}
 </style>
 </head>
 
@@ -873,14 +883,14 @@ a { color:inherit; text-decoration:none; }
           <strong id="contributionCount">—</strong>
           <span>CONTRIBUTIONS</span>
         </div>
-        <div class="profile-stat profile-stat-social">
+        <button class="profile-stat profile-stat-social profile-stat-button" id="openFollowers" type="button" aria-label="View followers">
           <strong id="followersCount">—</strong>
           <span>FOLLOWERS</span>
-        </div>
-        <div class="profile-stat profile-stat-social">
+        </button>
+        <button class="profile-stat profile-stat-social profile-stat-button" id="openFollowing" type="button" aria-label="View following">
           <strong id="followingCount">—</strong>
           <span>FOLLOWING</span>
-        </div>
+        </button>
       </div>
 
       <nav class="profile-tabs" aria-label="Profile sections">
@@ -917,6 +927,13 @@ a { color:inherit; text-decoration:none; }
   <div id="status">Connecting to AREWAVERSE...</div>
 
 </main>
+
+<div class="social-list-modal" id="socialListModal" hidden>
+  <section class="social-list-panel" role="dialog" aria-modal="true" aria-labelledby="socialListTitle">
+    <div class="social-list-heading"><h2 id="socialListTitle">Followers</h2><button type="button" id="closeSocialList" aria-label="Close">×</button></div>
+    <div id="socialListContent" class="social-list-content"><p class="empty">Loading members…</p></div>
+  </section>
+</div>
 
 <div class="edit-modal" id="editProfileModal" hidden>
   <section class="edit-panel" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
@@ -1033,6 +1050,36 @@ changeAvatarBtn.addEventListener('click',()=>openPhotoActions('avatar'));
 changeCoverBtn.addEventListener('click',()=>openPhotoActions('cover'));
 
 
+
+
+const socialListModal=document.getElementById('socialListModal');
+const socialListTitle=document.getElementById('socialListTitle');
+const socialListContent=document.getElementById('socialListContent');
+const socialEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+async function openSocialList(kind){
+  if(!currentProfile)return;
+  socialListTitle.textContent=kind==='followers'?'Followers':'Following';
+  socialListContent.innerHTML='<p class="empty">Loading members…</p>';
+  socialListModal.hidden=false;document.body.style.overflow='hidden';
+  const column=kind==='followers'?'follower_id':'following_id';
+  const targetColumn=kind==='followers'?'following_id':'follower_id';
+  const {data:rows,error}=await supabase.from('follows').select('follower_id,following_id,created_at').eq(targetColumn,currentProfile.id).order('created_at',{ascending:false}).limit(300);
+  if(error){socialListContent.innerHTML='<p class="empty">Could not load this list. Please try again.</p>';console.error('Social list load failed:',error);return;}
+  const ids=[...new Set((rows||[]).map(row=>row[column]).filter(Boolean))];
+  if(!ids.length){socialListContent.innerHTML='<p class="empty">No '+kind+' yet.</p>';return;}
+  const {data:members,error:memberError}=await supabase.from('public_profiles').select('id,username,display_name,avatar_url').in('id',ids);
+  if(memberError){socialListContent.innerHTML='<p class="empty">Member details could not load.</p>';return;}
+  const ordered=ids.map(id=>(members||[]).find(member=>member.id===id)).filter(Boolean);
+  socialListContent.innerHTML=ordered.map(member=>{
+    const label=member.display_name||member.username||'AREWAVERSE member';
+    const avatar=member.avatar_url?'<img src="'+socialEscape(member.avatar_url)+'" alt="">':'<span class="social-member-avatar">'+socialEscape(label.trim().charAt(0).toUpperCase()||'A')+'</span>';
+    return '<div class="social-member">'+avatar+'<span class="social-member-name"><strong>'+socialEscape(label)+'</strong><small>@'+socialEscape(member.username||'member')+'</small></span><a href="profile.html?user_id='+encodeURIComponent(member.id)+'">View profile</a></div>';
+  }).join('');
+}
+document.getElementById('openFollowers').addEventListener('click',()=>openSocialList('followers'));
+document.getElementById('openFollowing').addEventListener('click',()=>openSocialList('following'));
+document.getElementById('closeSocialList').addEventListener('click',()=>{socialListModal.hidden=true;document.body.style.overflow='';});
+socialListModal.addEventListener('click',event=>{if(event.target===socialListModal){socialListModal.hidden=true;document.body.style.overflow='';}});
 
 async function loadSocialProfile(targetId, isOwnProfile) {
   const actions = document.getElementById('socialActions');
