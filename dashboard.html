@@ -1532,23 +1532,56 @@ async function showMentionNotifications(forceRefresh=false){
     const unreadIds=(data||[]).filter(item=>!item.read_at).map(item=>item.id);
     if(!data?.length){list.innerHTML='<div class="notification-empty">No notifications yet.</div>';return;}
     data.forEach(item=>{
-      const actor=item.profiles||{},link=document.createElement('a');
-      link.className='notification-item';
-      if(item.notification_type==='friend_request'&&item.friend_request_id){
-        link.href='profile.html';
-        link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' sent you a friend request.';
-      }else if(item.notification_type==='friend_request_accepted'&&item.friend_request_id){
-        link.href='profile.html?user_id='+encodeURIComponent(item.actor_id);
-        link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' accepted your friend request.';
-      }else{
-        link.href=item.post_id?'dashboard.html?post_id='+encodeURIComponent(item.post_id):'dashboard.html';
-        link.textContent=(actor.display_name||('@'+(actor.username||'member')))+' mentioned you in a '+(item.comment_id?'comment':'post')+'.';
-      }
-      const date=document.createElement('small');date.textContent=formatPostDate(item.created_at);link.append(date);
+      const actor=item.profiles||{};
+      const card=document.createElement('div');
+      card.className='notification-item';
+      const message=document.createElement('div');
+      message.textContent=(actor.display_name||('@'+(actor.username||'member')))+
+        (item.notification_type==='friend_request'?' sent you a friend request.':
+         item.notification_type==='friend_request_accepted'?' accepted your friend request.':
+         ' mentioned you in a '+(item.comment_id?'comment':'post')+'.');
+      card.append(message);
+      const date=document.createElement('small');date.textContent=formatPostDate(item.created_at);card.append(date);
       if(item.read_at===null){
-        const dot=document.createElement('small');dot.textContent='New';dot.style.color='var(--gold)';link.append(dot);
+        const dot=document.createElement('small');dot.textContent='New';dot.style.color='var(--gold)';card.append(dot);
       }
-      list.append(link);
+      if(item.notification_type==='friend_request'&&item.friend_request_id){
+        const actions=document.createElement('div');
+        actions.className='notification-actions';
+        actions.style.cssText='display:flex;gap:10px;margin-top:12px;flex-wrap:wrap';
+        const accept=document.createElement('button');
+        accept.type='button';accept.className='action primary';accept.textContent='Confirm';
+        const decline=document.createElement('button');
+        decline.type='button';decline.className='action';decline.textContent='Delete';
+        const respond=async(status,button)=>{
+          accept.disabled=true;decline.disabled=true;
+          try{
+            const {data:updated,error:updateError}=await supabase.from('friend_requests')
+              .update({status}).eq('id',item.friend_request_id)
+              .eq('recipient_id',currentUserId).eq('status','pending')
+              .select('id').maybeSingle();
+            if(updateError)throw updateError;
+            if(!updated?.id)throw new Error('This friend request is no longer available.');
+            message.textContent=status==='accepted'?'You are now friends with '+(actor.display_name||('@'+(actor.username||'member')))+'.':'Friend request declined.';
+            actions.remove();
+            await refreshNotificationCount();
+          }catch(error){
+            console.error('Friend request response failed:',error);
+            accept.disabled=false;decline.disabled=false;
+            alert(error.message||'Could not update this friend request. Please try again.');
+          }
+        };
+        accept.addEventListener('click',()=>respond('accepted',accept));
+        decline.addEventListener('click',()=>respond('declined',decline));
+        actions.append(accept,decline);card.append(actions);
+      }else if(item.notification_type==='friend_request_accepted'){
+        const status=document.createElement('small');status.textContent='Friend request accepted';status.style.color='var(--gold)';card.append(status);
+      }else if(item.post_id){
+        const open=document.createElement('a');open.href='dashboard.html?post_id='+encodeURIComponent(item.post_id);
+        open.textContent='View post';open.style.cssText='display:inline-block;margin-top:10px;color:var(--gold)';
+        card.append(open);
+      }
+      list.append(card);
     });
     if(unreadIds.length){
       const {error:readError}=await supabase.from('notifications').update({read_at:new Date().toISOString()})
