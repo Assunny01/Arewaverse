@@ -3069,21 +3069,31 @@ async function openStory(storyId,sequence=null){
   if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
   const react=document.getElementById('storyLikeButton');
   if(react){
-    const existing=await supabase.from('story_reactions').select('reaction_type')
-      .eq('story_id',story.id).eq('user_id',currentUserId).maybeSingle();
-    if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
-    if(existing.error)console.warn('Story reaction state unavailable:',existing.error);
-    if(!existing.error&&existing.data){
-      const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
-      react.dataset.reacted='true';react.dataset.reaction=existing.data.reaction_type;
-      react.textContent=labels[existing.data.reaction_type]||'♥ Reacted';
-      react.setAttribute('aria-pressed','true');
+    const {data:initialAuth,error:initialAuthError}=await supabase.auth.getSession();
+    if(initialAuthError)console.warn('Story reaction session check failed:',initialAuthError);
+    const initialUser=initialAuth?.session?.user;
+    const storyReactionUserId=initialUser&&!initialUser.is_anonymous?initialUser.id:null;
+    if(storyReactionUserId){
+      const existing=await supabase.from('story_reactions').select('reaction_type')
+        .eq('story_id',story.id).eq('user_id',storyReactionUserId).maybeSingle();
+      if(openSequence!==storyOpenSequence||activeStoryId!==story.id)return;
+      if(existing.error)console.warn('Story reaction state unavailable:',existing.error);
+      if(!existing.error&&existing.data){
+        const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
+        react.dataset.reacted='true';react.dataset.reaction=existing.data.reaction_type;
+        react.textContent=labels[existing.data.reaction_type]||'♥ Reacted';
+        react.setAttribute('aria-pressed','true');
+      }
     }
     const saveStoryReaction=async type=>{
       react.disabled=true;
       try{
+        const {data:authData,error:authError}=await supabase.auth.getSession();
+        if(authError)throw authError;
+        const user=authData?.session?.user;
+        if(!user||user.is_anonymous===true){window.location.href='login.html';return;}
         const {data:current,error:lookupError}=await supabase.from('story_reactions')
-          .select('id,reaction_type').eq('story_id',story.id).eq('user_id',currentUserId).maybeSingle();
+          .select('id,reaction_type').eq('story_id',story.id).eq('user_id',user.id).maybeSingle();
         if(lookupError)throw lookupError;
         let result;
         if(current&&current.reaction_type===type){
@@ -3098,7 +3108,7 @@ async function openStory(storyId,sequence=null){
           react.dataset.reacted='true';react.dataset.reaction=type;
           react.textContent=labels[type];react.setAttribute('aria-pressed','true');
         }else{
-          result=await supabase.from('story_reactions').insert({story_id:story.id,user_id:currentUserId,reaction_type:type});
+          result=await supabase.from('story_reactions').insert({story_id:story.id,user_id:user.id,reaction_type:type});
           if(result.error)throw result.error;
           const labels={like:'👍 Like',love:'❤️ Love',insightful:'💡 Insightful',support:'🤝 Support'};
           react.dataset.reacted='true';react.dataset.reaction=type;
@@ -3120,10 +3130,19 @@ async function openStory(storyId,sequence=null){
     react.addEventListener('pointerdown',()=>{
       react.dataset.longPressed='false';
       window.clearTimeout(storyHoldTimer);
-      storyHoldTimer=window.setTimeout(()=>{
-        react.dataset.longPressed='true';
-        document.getElementById('storyReactionPicker').hidden=false;
-        if(navigator.vibrate)navigator.vibrate(25);
+      storyHoldTimer=window.setTimeout(async()=>{
+        try{
+          const {data,error}=await supabase.auth.getSession();
+          if(error)throw error;
+          const user=data?.session?.user;
+          if(!user||user.is_anonymous===true){window.location.href='login.html';return;}
+          react.dataset.longPressed='true';
+          document.getElementById('storyReactionPicker').hidden=false;
+          if(navigator.vibrate)navigator.vibrate(25);
+        }catch(error){
+          console.error('Story reaction authentication check failed:',error);
+          window.location.href='login.html';
+        }
       },550);
     });
     ['pointerup','pointercancel','pointerleave'].forEach(type=>
