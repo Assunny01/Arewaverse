@@ -2090,8 +2090,9 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
   }
   const commentItem = button.closest('[data-comment-id]');
   if(commentItem && action === 'reply-comment'){
-    const {data:{user},error:authError}=await supabase.auth.getUser();
+    const {data:{session},error:authError}=await supabase.auth.getSession();
     if(authError) throw authError;
+    const user=session?.user;
     if(!user || user.is_anonymous===true){window.location.href='login.html';return;}
     const replyForm=commentItem.querySelector('.comment-reply-form');
     if(replyForm){replyForm.hidden=!replyForm.hidden;if(!replyForm.hidden)replyForm.querySelector('input')?.focus();}
@@ -2100,8 +2101,9 @@ document.getElementById('feedPosts').addEventListener('click',async event=>{
   if(commentItem && action === 'like-comment'){
     button.disabled=true;
     try{
-      const {data:{user},error:authError}=await supabase.auth.getUser();
+      const {data:{session},error:authError}=await supabase.auth.getSession();
       if(authError) throw authError;
+      const user=session?.user;
       if(!user || user.is_anonymous===true){window.location.href='login.html';return;}
       const commentId=commentItem.dataset.commentId;
       const {data:existing,error:lookupError}=await supabase.from('post_comment_likes').select('id').eq('comment_id',commentId).eq('user_id',user.id).maybeSingle();
@@ -2358,9 +2360,9 @@ document.getElementById('feedPosts').addEventListener('submit',async event=>{
   if(!content) return;
   submit.disabled = true;
   try{
-    const {data,error:authError} = await supabase.auth.getUser();
+    const {data,error:authError} = await supabase.auth.getSession();
     if(authError) throw authError;
-    const user = data?.user;
+    const user = data?.session?.user;
     if(!user || user.is_anonymous===true){window.location.href='login.html';return;}
     const payload={post_id:card.dataset.postId,author_id:user.id,content};
     if(parentComment) payload.parent_comment_id=parentComment.dataset.commentId;
