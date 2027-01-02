@@ -143,7 +143,7 @@ async function openConversation(id,peer){
  });
  messageChannel=db.channel('conversation-'+id)
   .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>{if(activeId===id)void loadMessages();})
-  .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},payload=>{if(activeId===id&&payload.new?.message_id&&window.currentChatRows?.some(m=>m.id===payload.new.message_id))void loadMessages();})
+  .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},payload=>{const messageId=payload.new?.message_id||payload.old?.message_id;if(activeId===id&&messageId&&window.currentChatRows?.some(m=>m.id===messageId))void loadMessages();})
   .subscribe();
  presenceChannel=db.channel('conversation:'+id+':presence',{config:{private:true,presence:{key:me.id}}})
   .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
