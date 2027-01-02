@@ -113,11 +113,17 @@ async function loadConversations(){
  if(profileError)console.warn('Inbox profiles unavailable:',profileError);
  if(summaryError)console.warn('Inbox summary unavailable:',summaryError);
  const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
+ const missingPeerIds=peerIds.filter(id=>!profileMap.has(id));
+ if(missingPeerIds.length){
+  const {data:fallbackProfiles,error:fallbackError}=await db.from('profiles').select('id,username,display_name,avatar_url').in('id',missingPeerIds);
+  if(fallbackError)console.warn('Fallback inbox profiles unavailable:',fallbackError);
+  (fallbackProfiles||[]).forEach(p=>profileMap.set(p.id,p));
+ }
  const summaryMap=new Map((summaries||[]).map(m=>[m.conversation_id,m]));
  $('people').innerHTML=rows.map(c=>{
-  const peerId=c.participant_one===me.id?c.participant_two:c.participant_one,p=profileMap.get(peerId);
-  if(!p)return '';
-  const label=p.display_name||p.username||'AREWAVERSE member',initial=esc(label.trim().charAt(0).toUpperCase()||'A');
+  const peerId=c.participant_one===me.id?c.participant_two:c.participant_one,p=profileMap.get(peerId)||{};
+  const displayName=String(p.display_name||'').trim();
+  const label=(!displayName||/^unknown$/i.test(displayName))?(p.username||'AREWAVERSE member'):displayName,initial=esc(label.trim().charAt(0).toUpperCase()||'A');
   const avatar=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" loading="lazy" onerror="this.remove()">':'';
   const last=summaryMap.get(c.id);
   let preview=last?(last.latest_deleted_at?'Message deleted':((last.latest_sender_id===me.id?'You: ':'')+String(last.latest_content||'').replace(/\\s+/g,' ').trim())):'Start a conversation';
