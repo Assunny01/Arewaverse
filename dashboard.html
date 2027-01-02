@@ -1514,16 +1514,9 @@ function renderChatCount(count){
 async function refreshChatCount(){
  if(!currentUserId){renderChatCount(0);return;}
  const request=++chatCountRequest;
- const {data:conversations,error}=await supabase.from('conversations').select('id,participant_one,participant_two').or('participant_one.eq.'+currentUserId+',participant_two.eq.'+currentUserId);
+ const {data,error}=await supabase.rpc('get_chat_inbox_summary');
  if(error){console.warn('Chat unread count unavailable:',error);return;}
- const ids=(conversations||[]).map(c=>c.id);if(!ids.length){renderChatCount(0);return;}
- const [{data:reads,error:readError},{data:messages,error:messageError}]=await Promise.all([
-  supabase.from('conversation_reads').select('conversation_id,last_read_at').eq('user_id',currentUserId).in('conversation_id',ids),
-  supabase.from('messages').select('conversation_id,created_at').in('conversation_id',ids).neq('sender_id',currentUserId).is('deleted_at',null).order('created_at',{ascending:false}).limit(500)
- ]);
- if(readError||messageError){console.warn('Chat unread count query failed:',readError||messageError);return;}
- const readMap=new Map((reads||[]).map(r=>[r.conversation_id,new Date(r.last_read_at).getTime()]));
- const count=(messages||[]).filter(m=>new Date(m.created_at).getTime()>(readMap.get(m.conversation_id)||0)).length;
+ const count=(data||[]).reduce((total,row)=>total+Number(row.unread_count||0),0);
  if(request===chatCountRequest)renderChatCount(count);
 }
 function subscribeToChatCount(){
