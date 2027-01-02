@@ -59,6 +59,7 @@ function renderPeerPresence(isOnline){
  if(isOnline&&peerOnlineVisible){status.textContent='Active now';status.classList.add('online');return;}
  status.classList.remove('online');
  status.textContent=peerLastSeenVisible?relativeActive(peerLastSeenAt):'';
+ if(peerLastSeenVisible&&!isOnline&&peerLastSeenAt&&Date.now()-new Date(peerLastSeenAt).getTime()<300000)status.textContent='Active now';
 }
 async function syncPeerPresence(){
  if(!activePeer||!activeId)return;
@@ -140,7 +141,7 @@ async function openConversation(id,peer){
  });
  messageChannel=db.channel('conversation-'+id)
   .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>{if(activeId===id)void loadMessages();})
-  .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},()=>{if(activeId===id)void loadMessages();})
+  .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},payload=>{if(activeId===id&&payload.new?.message_id&&window.currentChatRows?.some(m=>m.id===payload.new.message_id))void loadMessages();})
   .subscribe();
  presenceChannel=db.channel('conversation:'+id+':presence',{config:{private:true,presence:{key:me.id}}})
   .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
@@ -153,6 +154,8 @@ async function openConversation(id,peer){
   .on('presence',{event:'leave'},()=>void syncPeerPresence())
   .subscribe(()=>{if(activeId===id)void syncPeerPresence();});
  void syncPeerPresence();
+ if(window.presenceLabelTimer)clearInterval(window.presenceLabelTimer);
+ window.presenceLabelTimer=setInterval(()=>{if(activeId===id)void syncPeerPresence();},30000);
 }
 async function updateChatLastSeen(){
  if(!me?.id)return;
@@ -297,6 +300,7 @@ function backToInbox(){
  if(ownPresenceChannel){db.removeChannel(ownPresenceChannel);ownPresenceChannel=null;}
  if(peerPresenceChannel){db.removeChannel(peerPresenceChannel);peerPresenceChannel=null;}
  if(chatHeartbeatTimer){clearInterval(chatHeartbeatTimer);chatHeartbeatTimer=null;}
+ if(window.presenceLabelTimer){clearInterval(window.presenceLabelTimer);window.presenceLabelTimer=null;}
  activeId=null;activePeer=null;$('layout').classList.remove('open');$('composer').hidden=true;$('messageText').value='';
  $('messages').innerHTML='<div class="empty">Choose a conversation to view messages.</div>';
  $('chatTitle').innerHTML='<span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span>';
@@ -305,7 +309,7 @@ function backToInbox(){
 window.addEventListener('popstate',()=>{if(activeId){backToInbox();history.replaceState({arewaverseChatInbox:true},'', 'chat.html');}});
 $('chatBackButton').addEventListener('click',()=>{if(activeId&&history.state?.arewaverseChatConversation){history.back();}else{backToInbox();history.replaceState({arewaverseChatInbox:true},'', 'chat.html');}});
 $('search').addEventListener('input',()=>{clearTimeout(window.searchTimer);window.searchTimer=setTimeout(searchPeople,250)});
-let typingSendTimer=null,typingStopTimer=null,lastTypingSent=0;
+let typingStopTimer=null,lastTypingSent=0;
 function sendTyping(active){
  if(!presenceChannel||!activeId)return;
  const now=Date.now();if(active&&now-lastTypingSent<900)return;lastTypingSent=now;
