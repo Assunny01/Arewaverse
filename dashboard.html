@@ -981,12 +981,15 @@ button{font-family:inherit;cursor:pointer}
 .notification-item small{display:block;color:var(--muted);margin-top:5px}
 .notification-empty{padding:28px 14px;color:var(--muted);font-size:14px}
 
-.nav-chat{position:relative;overflow:visible}.chat-count-badge{display:none;position:absolute;top:-7px;right:calc(50% - 19px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#d94b55;color:#fff;font:700 10px/18px system-ui;text-align:center;border:2px solid #071426;box-shadow:0 2px 7px rgba(0,0,0,.3);pointer-events:none;z-index:2}.chat-count-badge.visible{display:block}.story-reply-composer{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0B1B30}
-.story-reply-composer label{font-size:12px;color:var(--gold);font-weight:700}
-.story-reply-composer textarea{width:100%;resize:vertical;min-height:58px;max-height:130px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#10233B;color:var(--white);font:inherit;font-size:13px;line-height:1.5;outline:none}
+.nav-chat{position:relative;overflow:visible}.chat-count-badge{display:none;position:absolute;top:-7px;right:calc(50% - 19px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#d94b55;color:#fff;font:700 10px/18px system-ui;text-align:center;border:2px solid #071426;box-shadow:0 2px 7px rgba(0,0,0,.3);pointer-events:none;z-index:2}.chat-count-badge.visible{display:block}.story-reply-composer{display:grid;gap:6px;margin-top:9px;padding:9px;border:1px solid var(--line);border-radius:11px;background:#0B1B30}
+.story-reply-composer label{font-size:11px;color:var(--gold);font-weight:700}
+.story-reply-composer textarea{width:100%;resize:none;min-height:40px;max-height:76px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#10233B;color:var(--white);font:inherit;font-size:12px;line-height:1.4;outline:none}
 .story-reply-composer textarea:focus{border-color:var(--gold)}
-.story-reply-footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.story-reply-footer [role=status]{min-width:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.story-reply-emoji-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.story-reply-emoji-row button{width:29px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:#10233B;color:var(--white);font-size:16px}
+.story-reply-emoji-row button:active{border-color:var(--gold);background:#173B63}
+.story-reply-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.story-reply-footer [role=status]{min-width:0;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
 .story-reply-footer button:disabled{opacity:.55;cursor:wait}
 </style>
 </head>
@@ -3193,7 +3196,7 @@ async function openStory(storyId,sequence=null){
     (!own?'<span class="reaction-wrap story-reaction-wrap"><button class="story-small-button" id="storyLikeButton" data-reacted="false" type="button" aria-pressed="false">♡ Like</button><span class="reaction-picker story-reaction-picker" id="storyReactionPicker" hidden><button type="button" data-story-reaction="like">👍 Like</button><button type="button" data-story-reaction="love">❤️ Love</button><button type="button" data-story-reaction="insightful">💡 Insightful</button><button type="button" data-story-reaction="support">🤝 Support</button></span></span>':'')+
     (own?'<button class="story-small-button" id="storyViewersButton" type="button">Viewers</button>':'')+
     '</div>'+
-    (!own?'<form class="story-reply-composer" id="storyReplyForm"><label for="storyReplyText">Reply to this Story</label><textarea id="storyReplyText" maxlength="5000" rows="2" placeholder="Write a private reply…" required></textarea><div class="story-reply-footer"><span id="storyReplyStatus" role="status"></span><button class="story-small-button" id="sendStoryReply" type="submit">Send reply</button></div></form>':'')+
+    (!own?'<form class="story-reply-composer" id="storyReplyForm"><label for="storyReplyText">Reply privately</label><textarea id="storyReplyText" maxlength="5000" rows="1" placeholder="Write a reply…" required></textarea><div class="story-reply-emoji-row" aria-label="Recommended emojis">'+['❤️','😂','😍','👍','🙏','🔥'].map(emoji=>'<button type="button" data-story-reply-emoji="'+emoji+'" aria-label="Insert '+emoji+'">'+emoji+'</button>').join('')+'</div><div class="story-reply-footer"><span id="storyReplyStatus" role="status"></span><button class="story-small-button" id="sendStoryReply" type="submit">Send</button></div></form>':'')+
     '<div class="story-viewers" id="storyViewers" hidden></div>';
   document.getElementById('storyModalBackdrop').hidden=false;
   document.getElementById('closeStoryModal')?.focus();
@@ -3331,7 +3334,20 @@ async function openStory(storyId,sequence=null){
     react.addEventListener('contextmenu',event=>event.preventDefault());
   }
   const replyForm=document.getElementById('storyReplyForm');
-  if(replyForm)replyForm.addEventListener('submit',async event=>{
+  if(replyForm){
+    const replyInput=document.getElementById('storyReplyText');
+    replyForm.querySelectorAll('[data-story-reply-emoji]').forEach(emojiButton=>{
+      emojiButton.addEventListener('pointerdown',event=>event.preventDefault());
+      emojiButton.addEventListener('click',()=>{
+        const emoji=emojiButton.dataset.storyReplyEmoji||'';
+        const start=replyInput.selectionStart??replyInput.value.length;
+        const end=replyInput.selectionEnd??start;
+        replyInput.setRangeText(emoji,start,end,'end');
+        replyInput.focus();
+        replyInput.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+    });
+    replyForm.addEventListener('submit',async event=>{
     event.preventDefault();
     const status=document.getElementById('storyReplyStatus');
     const button=document.getElementById('sendStoryReply');
@@ -3355,8 +3371,8 @@ async function openStory(storyId,sequence=null){
       console.error('Story reply failed:',error);
       status.textContent=error.message||'Could not send your reply. Please try again.';
       button.disabled=false;
-    }
-  });
+    });
+  }
   const viewers=document.getElementById('storyViewersButton');
   if(viewers)viewers.addEventListener('click',async()=>{
     const panel=document.getElementById('storyViewers');
