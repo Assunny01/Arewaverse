@@ -20,7 +20,7 @@ const IS_DEV_PREVIEW=window.location.hostname.startsWith('deploy-preview-');
 const SUPABASE_URL=IS_DEV_PREVIEW?'https://yiwtgqxyudfdtlsmwgcr.supabase.co':'https://mchsdzxfwvblpqqqarvz.supabase.co';
 const SUPABASE_KEY=IS_DEV_PREVIEW?'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe':'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 const db=createClient(SUPABASE_URL,SUPABASE_KEY);
-let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=null;
+let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=null,ownPresenceChannel=null,peerPresenceChannel=null;
 const $=id=>document.getElementById(id);
 function notice(t){$('notice').textContent=t||''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -46,16 +46,33 @@ async function markIncomingReceipts(rows,markRead=false){
  const {error:updateError}=await db.from('message_receipts').update(patch).in('message_id',ids).eq('user_id',me.id);
  if(updateError)console.warn('Message receipt could not be updated:',updateError);
 }
+let peerLastSeenAt=null,peerOnlineVisible=true,peerLastSeenVisible=true;
+function relativeActive(value){
+ if(!value)return 'Offline';
+ const minutes=Math.max(5,Math.floor((Date.now()-new Date(value).getTime())/60000));
+ if(minutes<60)return 'Active '+minutes+' minute'+(minutes===1?'':'s')+' ago';
+ const hours=Math.floor(minutes/60);if(hours<24)return 'Active '+hours+' hour'+(hours===1?'':'s')+' ago';
+ const days=Math.floor(hours/24);return 'Active '+days+' day'+(days===1?'':'s')+' ago';
+}
 function renderPeerPresence(isOnline){
  const status=$('peerPresenceStatus');if(!status)return;
- status.textContent=isOnline?'Active now':'Offline';
- status.classList.toggle('online',!!isOnline);
+ if(isOnline&&peerOnlineVisible){status.textContent='Active now';status.classList.add('online');return;}
+ status.classList.remove('online');
+ status.textContent=peerLastSeenVisible?relativeActive(peerLastSeenAt):'';
 }
-function syncPeerPresence(){
- if(!presenceChannel||!activePeer){renderPeerPresence(false);return;}
- const state=presenceChannel.presenceState();
- const online=Object.values(state||{}).flat().some(item=>item&&item.user_id===activePeer);
- renderPeerPresence(online);
+async function syncPeerPresence(){
+ if(!activePeer||!activeId)return;
+ const [{data:settings},{data:presence}]=await Promise.all([
+  db.from('member_privacy_settings').select('show_online_status,show_last_seen').eq('user_id',activePeer).maybeSingle(),
+  db.from('member_presence').select('last_seen_at').eq('user_id',activePeer).maybeSingle()
+ ]);
+ if(activePeer!==window.chatPresencePeer)return;
+ peerOnlineVisible=settings?.show_online_status!==false;
+ peerLastSeenVisible=settings?.show_last_seen!==false;
+ peerLastSeenAt=presence?.last_seen_at||null;
+ const state=peerPresenceChannel?.presenceState()||{};
+ const online=Object.values(state).flat().some(item=>item&&item.user_id===activePeer);
+ renderPeerPresence(online&&peerOnlineVisible);
 }
 let inboxChannel=null,inboxRefreshTimer=null;
 function startInboxRealtime(){
@@ -100,11 +117,13 @@ async function loadConversations(){
 async function searchPeople(){const q=$('search').value.trim().replace(/^@/,'');if(q.length<2){$('people').innerHTML='';return}const {data,error}=await db.from('public_profiles').select('id,username,display_name,avatar_url').ilike('username',q+'%').neq('id',me.id).limit(12);if(error){notice(error.message);return}$('people').innerHTML=(data||[]).map(p=>{const label=p.display_name||p.username||'Member',avatar=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" loading="lazy" onerror="this.remove()">':'';return '<button class="person" data-id="'+p.id+'"><span class="inbox-avatar">'+avatar+'<span>'+esc(label.trim().charAt(0).toUpperCase()||'A')+'</span></span><span class="inbox-copy"><span class="inbox-name">'+esc(label)+'</span><span class="inbox-username">@'+esc(p.username)+' · Start chat</span></span></button>'}).join('');$('people').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const {data:id,error}=await db.rpc('start_direct_conversation',{p_other_user_id:b.dataset.id});if(error){notice(error.message);return}await openConversation(id,b.dataset.id)})}
 async function openConversation(id,peer){
  if(!activeId||activeId!==id)history.pushState({arewaverseChatConversation:id},'','chat.html?conversation_id='+encodeURIComponent(id));
- activeId=id;activePeer=peer;window.currentChatRows=[];olderMessagesAvailable=false;olderMessagesLoading=false;oldestMessageCursor=null;
- const previousMessageChannel=messageChannel,previousPresenceChannel=presenceChannel;
- messageChannel=null;presenceChannel=null;
+ activeId=id;activePeer=peer;window.chatPresencePeer=peer;peerLastSeenAt=null;peerOnlineVisible=true;peerLastSeenVisible=true;window.currentChatRows=[];olderMessagesAvailable=false;olderMessagesLoading=false;oldestMessageCursor=null;
+ const previousMessageChannel=messageChannel,previousPresenceChannel=presenceChannel,previousOwnPresence=ownPresenceChannel,previousPeerPresence=peerPresenceChannel;
+ messageChannel=null;presenceChannel=null;ownPresenceChannel=null;peerPresenceChannel=null;
  if(previousMessageChannel)void db.removeChannel(previousMessageChannel);
  if(previousPresenceChannel)void db.removeChannel(previousPresenceChannel);
+ if(previousOwnPresence)void db.removeChannel(previousOwnPresence);
+ if(previousPeerPresence)void db.removeChannel(previousPeerPresence);
  $('layout').classList.add('open');$('composer').hidden=false;
  const initialLabel='AREWAVERSE member';
  $('chatTitle').innerHTML='<span class="chat-peer-avatar">'+initialLabel.charAt(0)+'</span><span class="chat-peer-meta"><strong>'+initialLabel+'</strong><small>Private messages</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small><small id="typingStatus" class="peer-presence" hidden></small></span>';
@@ -116,8 +135,8 @@ async function openConversation(id,peer){
   if(activeId!==id)return;
   const label=profile?.display_name||profile?.username||initialLabel;
   const avatar=profile?.avatar_url?'<img class="chat-peer-avatar" src="'+esc(profile.avatar_url)+'" alt="">':'<span class="chat-peer-avatar">'+esc(label.trim().charAt(0).toUpperCase()||'A')+'</span>';
-  $('chatTitle').innerHTML=avatar+'<span class="chat-peer-meta"><strong>'+esc(label)+'</strong><small>@'+esc(profile?.username||'member')+'</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small></span>';
-  syncPeerPresence();
+  $('chatTitle').innerHTML=avatar+'<span class="chat-peer-meta"><strong>'+esc(label)+'</strong><small>@'+esc(profile?.username||'member')+'</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small><small id="typingStatus" class="peer-presence" hidden></small></span>';
+  void syncPeerPresence();
  });
  messageChannel=db.channel('conversation-'+id)
   .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>{if(activeId===id)void loadMessages();})
@@ -125,20 +144,15 @@ async function openConversation(id,peer){
   .subscribe();
  presenceChannel=db.channel('conversation:'+id+':presence',{config:{private:true,presence:{key:me.id}}})
   .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
-  .on('presence',{event:'sync'},syncPeerPresence)
-  .on('presence',{event:'join'},syncPeerPresence)
-  .on('presence',{event:'leave'},syncPeerPresence)
-  .subscribe(async status=>{
-    if(activeId!==id)return;
-    if(status==='SUBSCRIBED'){
-      const {error}=await presenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});
-      if(error)console.warn('Chat presence tracking unavailable:',error);
-      syncPeerPresence();
-    }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
-      renderPeerPresence(false);
-      console.warn('Chat presence channel unavailable:',status);
-    }
-  });
+  .subscribe();
+ ownPresenceChannel=db.channel('member-presence:'+id+':'+me.id,{config:{private:true,presence:{key:me.id}}})
+  .subscribe(async status=>{if(activeId!==id)return;if(status==='SUBSCRIBED'){const {error}=await ownPresenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});if(error)console.warn('Presence tracking unavailable:',error);}});
+ peerPresenceChannel=db.channel('member-presence:'+id+':'+peer,{config:{private:true,presence:{key:peer}}})
+  .on('presence',{event:'sync'},()=>void syncPeerPresence())
+  .on('presence',{event:'join'},()=>void syncPeerPresence())
+  .on('presence',{event:'leave'},()=>void syncPeerPresence())
+  .subscribe(()=>{if(activeId===id)void syncPeerPresence();});
+ void syncPeerPresence();
 }
 async function markConversationRead(){
  if(!activeId||!me?.id)return;
@@ -149,7 +163,8 @@ async function markConversationRead(){
 
 let replyingToMessageId=null;
 let messageLoadVersion=0;
-function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map()){
+function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map(),preserveTop=null){
+ const messagesEl=$('messages'),oldHeight=messagesEl.scrollHeight,oldTop=messagesEl.scrollTop,wasNearBottom=(oldHeight-oldTop-messagesEl.clientHeight)<90;
  $('messages').innerHTML=rows.map(m=>{
   const mine=m.sender_id===me.id;
   const parent=m.reply_to_message_id?parentMap.get(m.reply_to_message_id):null;
@@ -163,7 +178,9 @@ function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map()){
   const tools='';
   return '<div class="bubble '+(mine?'mine':'')+'" data-message-id="'+m.id+'"><span class="sender-label">'+(mine?'You':esc($('chatTitle').querySelector('strong')?.textContent||'Member'))+'</span>'+quote+'<span class="bubble-content">'+esc(m.content)+'</span>'+(m.edited_at?'<span class="message-edited">edited</span>':'')+(m.story_id?'<div class="story-reply-context">↪ Replied to a Story</div>':'')+reactionLine+'<small>'+new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+statusHtml+'</small>'+tools+'</div>';
  }).join('')||'<div class="empty">Say hello to start the conversation.</div>';
- $('messages').scrollTop=$('messages').scrollHeight;
+ if(preserveTop!==null)messagesEl.scrollTop=messagesEl.scrollHeight-preserveTop;
+ else if(wasNearBottom)messagesEl.scrollTop=messagesEl.scrollHeight;
+ else messagesEl.scrollTop=oldTop+(messagesEl.scrollHeight-oldHeight);
 }
 let olderMessagesAvailable=false,olderMessagesLoading=false,oldestMessageCursor=null;
 function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map(),preserveTop=null){
@@ -192,7 +209,8 @@ async function hydrateMessageExtras(rows,version,conversationId){
  if(activeId!==conversationId||version!==messageLoadVersion)return;
  const current=[...document.querySelectorAll('.bubble[data-message-id]')].map(el=>el.dataset.messageId);
  const visible=rows.filter(m=>current.includes(m.id));
- renderMessageRows([...new Map([...visible].map(m=>[m.id,m])).values()],receiptResult.error?[]:(receiptResult.data||[]),reactionResult.error?[]:(reactionResult.data||[]),parentResult.error?new Map():new Map((parentResult.data||[]).map(m=>[m.id,m])));
+ const box=$('messages'),bottomGap=box.scrollHeight-box.scrollTop;
+ renderMessageRows([...new Map([...visible].map(m=>[m.id,m])).values()],receiptResult.error?[]:(receiptResult.data||[]),reactionResult.error?[]:(reactionResult.data||[]),parentResult.error?new Map():new Map((parentResult.data||[]).map(m=>[m.id,m])),bottomGap);
 }
 async function loadMessages(){
  const conversationId=activeId;if(!conversationId)return;
@@ -271,6 +289,8 @@ $('cancelReply').addEventListener('click',()=>{replyingToMessageId=null;$('reply
 function backToInbox(){
  if(messageChannel){db.removeChannel(messageChannel);messageChannel=null;}
  if(presenceChannel){db.removeChannel(presenceChannel);presenceChannel=null;}
+ if(ownPresenceChannel){db.removeChannel(ownPresenceChannel);ownPresenceChannel=null;}
+ if(peerPresenceChannel){db.removeChannel(peerPresenceChannel);peerPresenceChannel=null;}
  activeId=null;activePeer=null;$('layout').classList.remove('open');$('composer').hidden=true;$('messageText').value='';
  $('messages').innerHTML='<div class="empty">Choose a conversation to view messages.</div>';
  $('chatTitle').innerHTML='<span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span>';
