@@ -308,8 +308,8 @@ function sendTyping(active){
  void presenceChannel.send({type:'broadcast',event:'typing',payload:{user_id:me.id,active:!!active}});
 }
 $('messageText').addEventListener('input',()=>{
- if(!$('messageText').value.trim())return;
- sendTyping(true);clearTimeout(typingStopTimer);typingStopTimer=setTimeout(()=>sendTyping(false),1400);
+ sendTyping(!!$('messageText').value.trim());clearTimeout(typingStopTimer);
+ if($('messageText').value.trim())typingStopTimer=setTimeout(()=>sendTyping(false),1400);
 });
 $('composer').addEventListener('submit',async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeId)return;const btn=$('composer').querySelector('button');btn.disabled=true;const {error}=await db.from('messages').insert({conversation_id:activeId,sender_id:me.id,content,reply_to_message_id:replyingToMessageId});btn.disabled=false;if(error){notice(error.message);return}$('messageText').value='';replyingToMessageId=null;$('replyComposeBar').hidden=true;notice('');await loadMessages()});
 init();
