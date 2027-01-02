@@ -72,7 +72,6 @@ async function loadConversations(){
  if(messageError)console.warn('Inbox previews unavailable:',messageError);
  if(readError)console.warn('Inbox read states unavailable:',readError);
  const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
- await markIncomingReceipts(messages||[],false);
  const latest=new Map(),unread=new Map(),readMap=new Map((reads||[]).map(r=>[r.conversation_id,new Date(r.last_read_at).getTime()]));
  (messages||[]).forEach(m=>{
   if(!latest.has(m.conversation_id))latest.set(m.conversation_id,m);
@@ -93,30 +92,41 @@ async function loadConversations(){
   return '<button class="person'+(activeId===c.id?' active':'')+'" data-id="'+peerId+'" data-conversation="'+c.id+'"><span class="inbox-avatar">'+avatar+'<span>'+initial+'</span></span><span class="inbox-copy"><span class="inbox-topline"><span class="inbox-name">'+esc(label)+'</span><time class="inbox-time">'+esc(inboxTime(stamp))+'</time></span><span class="inbox-bottomline"><span class="inbox-preview">'+esc(preview)+'</span><span class="inbox-unread"'+(count?'':' hidden')+'>'+ (count>99?'99+':count) +'</span></span><span class="inbox-username">@'+esc(p.username||'member')+'</span></span></button>';
  }).join('')||'<div class="inbox-empty">Your conversations will appear here.</div>';
  $('people').querySelectorAll('button[data-conversation]').forEach(b=>b.onclick=()=>openConversation(b.dataset.conversation,b.dataset.id));
+ void markIncomingReceipts(messages||[],false);
 }
 
 async function searchPeople(){const q=$('search').value.trim().replace(/^@/,'');if(q.length<2){$('people').innerHTML='';return}const {data,error}=await db.from('public_profiles').select('id,username,display_name,avatar_url').ilike('username',q+'%').neq('id',me.id).limit(12);if(error){notice(error.message);return}$('people').innerHTML=(data||[]).map(p=>{const label=p.display_name||p.username||'Member',avatar=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" loading="lazy" onerror="this.remove()">':'';return '<button class="person" data-id="'+p.id+'"><span class="inbox-avatar">'+avatar+'<span>'+esc(label.trim().charAt(0).toUpperCase()||'A')+'</span></span><span class="inbox-copy"><span class="inbox-name">'+esc(label)+'</span><span class="inbox-username">@'+esc(p.username)+' · Start chat</span></span></button>'}).join('');$('people').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const {data:id,error}=await db.rpc('start_direct_conversation',{p_other_user_id:b.dataset.id});if(error){notice(error.message);return}await openConversation(id,b.dataset.id)})}
 async function openConversation(id,peer){
  if(!activeId||activeId!==id)history.pushState({arewaverseChatConversation:id},'','chat.html?conversation_id='+encodeURIComponent(id));
  activeId=id;activePeer=peer;
- if(messageChannel){await db.removeChannel(messageChannel);messageChannel=null;}
- if(presenceChannel){await db.removeChannel(presenceChannel);presenceChannel=null;}
+ const previousMessageChannel=messageChannel,previousPresenceChannel=presenceChannel;
+ messageChannel=null;presenceChannel=null;
+ if(previousMessageChannel)void db.removeChannel(previousMessageChannel);
+ if(previousPresenceChannel)void db.removeChannel(previousPresenceChannel);
  $('layout').classList.add('open');$('composer').hidden=false;
- const {data:profile}=await db.from('public_profiles').select('id,username,display_name,avatar_url').eq('id',peer).maybeSingle();
- const label=profile?.display_name||profile?.username||'AREWAVERSE member';
- const avatar=profile?.avatar_url?'<img class="chat-peer-avatar" src="'+esc(profile.avatar_url)+'" alt="">':'<span class="chat-peer-avatar">'+esc(label.trim().charAt(0).toUpperCase()||'A')+'</span>';
- $('chatTitle').innerHTML=avatar+'<span class="chat-peer-meta"><strong>'+esc(label)+'</strong><small>@'+esc(profile?.username||'member')+'</small><small id="peerPresenceStatus" class="peer-presence">Offline</small></span>';
+ const initialLabel='AREWAVERSE member';
+ $('chatTitle').innerHTML='<span class="chat-peer-avatar">'+initialLabel.charAt(0)+'</span><span class="chat-peer-meta"><strong>'+initialLabel+'</strong><small>Private messages</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small></span>';
  $('chatTitle').setAttribute('role','heading');$('chatTitle').setAttribute('aria-level','2');
- await loadMessages();
+ $('messages').innerHTML='';
+ void loadMessages();
+ const profileRequest=db.from('public_profiles').select('id,username,display_name,avatar_url').eq('id',peer).maybeSingle();
+ void profileRequest.then(({data:profile})=>{
+  if(activeId!==id)return;
+  const label=profile?.display_name||profile?.username||initialLabel;
+  const avatar=profile?.avatar_url?'<img class="chat-peer-avatar" src="'+esc(profile.avatar_url)+'" alt="">':'<span class="chat-peer-avatar">'+esc(label.trim().charAt(0).toUpperCase()||'A')+'</span>';
+  $('chatTitle').innerHTML=avatar+'<span class="chat-peer-meta"><strong>'+esc(label)+'</strong><small>@'+esc(profile?.username||'member')+'</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small></span>';
+  syncPeerPresence();
+ });
  messageChannel=db.channel('conversation-'+id)
-  .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>loadMessages())
-  .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},()=>loadMessages())
+  .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>{if(activeId===id)void loadMessages();})
+  .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},()=>{if(activeId===id)void loadMessages();})
   .subscribe();
  presenceChannel=db.channel('conversation:'+id+':presence',{config:{private:true,presence:{key:me.id}}})
   .on('presence',{event:'sync'},syncPeerPresence)
   .on('presence',{event:'join'},syncPeerPresence)
   .on('presence',{event:'leave'},syncPeerPresence)
   .subscribe(async status=>{
+    if(activeId!==id)return;
     if(status==='SUBSCRIBED'){
       const {error}=await presenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});
       if(error)console.warn('Chat presence tracking unavailable:',error);
@@ -135,21 +145,8 @@ async function markConversationRead(){
 }
 
 let replyingToMessageId=null;
-async function loadMessages(){
- const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,edited_at,deleted_at,story_id,reply_to_message_id').eq('conversation_id',activeId).is('deleted_at',null).order('created_at',{ascending:true}).limit(200);
- if(error){notice(error.message);return}
- const rows=data||[],ids=rows.map(m=>m.id);
- await markIncomingReceipts(rows,true);
- await markConversationRead();
- let reactions=[],receipts=[];
- if(ids.length){
-  const result=await db.from('message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids);
-  if(!result.error)receipts=result.data||[];
- }
- if(ids.length){const result=await db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids);if(!result.error)reactions=result.data||[];}
- const parents=[...new Set(rows.map(m=>m.reply_to_message_id).filter(Boolean))];
- let parentMap=new Map();
- if(parents.length){const result=await db.from('messages').select('id,content,deleted_at').in('id',parents);if(!result.error)parentMap=new Map((result.data||[]).map(m=>[m.id,m]));}
+let messageLoadVersion=0;
+function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map()){
  $('messages').innerHTML=rows.map(m=>{
   const mine=m.sender_id===me.id;
   const parent=m.reply_to_message_id?parentMap.get(m.reply_to_message_id):null;
@@ -164,6 +161,30 @@ async function loadMessages(){
   return '<div class="bubble '+(mine?'mine':'')+'" data-message-id="'+m.id+'"><span class="sender-label">'+(mine?'You':esc($('chatTitle').querySelector('strong')?.textContent||'Member'))+'</span>'+quote+'<span class="bubble-content">'+esc(m.content)+'</span>'+(m.edited_at?'<span class="message-edited">edited</span>':'')+(m.story_id?'<div class="story-reply-context">↪ Replied to a Story</div>':'')+reactionLine+'<small>'+new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+statusHtml+'</small>'+tools+'</div>';
  }).join('')||'<div class="empty">Say hello to start the conversation.</div>';
  $('messages').scrollTop=$('messages').scrollHeight;
+}
+async function loadMessages(){
+ const conversationId=activeId;
+ if(!conversationId)return;
+ const version=++messageLoadVersion;
+ const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,edited_at,deleted_at,story_id,reply_to_message_id').eq('conversation_id',conversationId).is('deleted_at',null).order('created_at',{ascending:true}).limit(200);
+ if(error){if(activeId===conversationId)notice(error.message);return}
+ if(activeId!==conversationId||version!==messageLoadVersion)return;
+ const rows=data||[],ids=rows.map(m=>m.id);
+ renderMessageRows(rows);
+ void markIncomingReceipts(rows,true);
+ void markConversationRead();
+ if(!ids.length)return;
+ const parents=[...new Set(rows.map(m=>m.reply_to_message_id).filter(Boolean))];
+ const [receiptResult,reactionResult,parentResult]=await Promise.all([
+  db.from('message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),
+  db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids),
+  parents.length?db.from('messages').select('id,content,deleted_at').in('id',parents):Promise.resolve({data:[],error:null})
+ ]);
+ if(activeId!==conversationId||version!==messageLoadVersion)return;
+ const receipts=receiptResult.error?[]:(receiptResult.data||[]);
+ const reactions=reactionResult.error?[]:(reactionResult.data||[]);
+ const parentMap=parentResult.error?new Map():new Map((parentResult.data||[]).map(m=>[m.id,m]));
+ renderMessageRows(rows,receipts,reactions,parentMap);
 }
 let selectedMessageId=null,pressTimer=null,longPressTriggered=false;
 function closeMessageSheet(){$('messageSheetBackdrop').classList.remove('open');selectedMessageId=null;}
