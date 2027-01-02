@@ -8,6 +8,7 @@
 :root{color-scheme:dark;--bg:#071426;--panel:#10243c;--line:#233b56;--gold:#d8b66d;--muted:#9aabc0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f6fa;font:15px system-ui, sans-serif}header{height:62px;padding:0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);background:#0a1b30;position:sticky;top:0}a{color:var(--gold);text-decoration:none}header strong{letter-spacing:.08em}.layout{max-width:1000px;margin:auto;display:grid;grid-template-columns:320px 1fr;min-height:calc(100dvh - 62px)}aside,main{min-width:0;border-right:1px solid var(--line)}.search{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0a1b30;color:white;margin:14px 0}.list{padding:14px}.person{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:0;border-bottom:1px solid rgba(35,59,86,.72);color:white;padding:13px 10px;margin:0;cursor:pointer;min-height:82px;border-radius:0}.person:hover,.person.active{background:rgba(216,182,109,.07)}.inbox-avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#254866,#10243c);border:1px solid rgba(216,182,109,.42);color:var(--gold);font-weight:800;font-size:18px}.inbox-avatar img{width:100%;height:100%;object-fit:cover}.inbox-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}.inbox-topline,.inbox-bottomline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.inbox-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.inbox-time{font-size:10px;color:var(--muted);white-space:nowrap}.inbox-username{font-size:11px;color:var(--muted)}.inbox-preview{font-size:12px;color:#aebed0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.inbox-unread{min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--gold);color:#071426;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}.inbox-unread[hidden]{display:none}.inbox-empty{padding:24px 12px;color:var(--muted);font-size:13px;text-align:center}.chat{height:calc(100dvh - 62px);display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0%,#10243b 0%,#071426 55%)}.empty{margin:auto;text-align:center;color:var(--muted);padding:24px}.messages{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}.bubble{position:relative;max-width:min(78%,520px);padding:12px 15px;border-radius:18px 18px 18px 5px;background:#142b45;border:1px solid rgba(216,182,109,.13);align-self:flex-start;overflow-wrap:anywhere;line-height:1.5;box-shadow:0 5px 15px rgba(0,0,0,.12)}.bubble.mine{align-self:flex-end;border-radius:18px 18px 5px 18px;background:linear-gradient(145deg,#294663,#203851);border-color:rgba(216,182,109,.22)}.bubble .sender-label{display:block;color:var(--gold);font-size:10px;font-weight:700;margin-bottom:4px}.bubble small{display:block;color:#aabbd0;font-size:10px;margin-top:7px;text-align:right}.chat-head{display:flex;align-items:center;gap:11px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(10,27,48,.96);min-height:72px}.chat-peer-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#173b63;display:grid;place-items:center;color:var(--gold);font-weight:800;flex:0 0 42px}.chat-peer-meta{min-width:0;display:flex;flex-direction:column;gap:3px}.chat-peer-meta strong{font-size:15px}.chat-peer-meta small{font-size:11px;color:var(--muted)}.peer-presence{display:inline-flex;align-items:center;gap:6px}.peer-presence:before{content:"";width:7px;height:7px;border-radius:50%;background:#748397;display:inline-block}.peer-presence.online:before{background:#36c879;box-shadow:0 0 0 3px rgba(54,200,121,.13)}.message-status{display:inline-block;margin-left:7px;font-size:10px;color:var(--muted);white-space:nowrap}.message-status.read{color:#55baff}.composer{display:flex;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#0a1b30}.composer input{flex:1;min-width:0;padding:14px 15px;border:1px solid var(--line);border-radius:20px;background:#0a1b30;color:white;font:inherit}.composer button,.primary{border:0;border-radius:16px;background:var(--gold);color:#071426;font-weight:700;padding:0 20px;cursor:pointer}.hint{color:var(--muted);font-size:12px;padding:0 14px 12px}#notice{color:var(--gold);padding:8px 14px;font-size:13px}@media(max-width:650px){.layout{display:block}aside{border-right:0;border-bottom:1px solid var(--line)}main{display:none}.layout.open main{display:block}.layout.open aside{display:none}.chat{height:calc(100dvh - 62px)}}
 .message-tools{display:none!important}.bubble{touch-action:pan-y;user-select:none;-webkit-user-select:none}.message-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:1000;display:none;align-items:flex-end;justify-content:center;padding:16px}.message-sheet-backdrop.open{display:flex}.message-sheet{width:min(100%,480px);background:#10243c;border:1px solid #34506d;border-radius:20px 20px 14px 14px;padding:16px;box-shadow:0 18px 60px #0009;max-height:75dvh;overflow:auto}.message-sheet-grip{width:42px;height:4px;border-radius:9px;background:#60758b;margin:0 auto 14px}.message-sheet-title{font-size:13px;color:var(--muted);margin:0 0 12px}.message-sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.message-sheet-actions button{min-height:46px;border:1px solid var(--line);border-radius:12px;background:#0a1b30;color:#f4f6fa;font:inherit;text-align:left;padding:10px 12px}.message-sheet-actions button:active{border-color:var(--gold)}.message-sheet-actions button.danger{color:#ff9b9b}.message-sheet-actions button.full{grid-column:1/-1}.message-sheet-close{width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#203a55;color:#e8eef5;font:inherit}.message-sheet-input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#071426;color:white;font:inherit;margin:6px 0 12px}.message-sheet-preview{font-size:12px;color:#c3d0df;background:#0a1b30;padding:10px;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere}.reply-quote{border-left:3px solid var(--gold);padding:6px 9px;margin:0 0 8px;background:rgba(7,20,38,.35);border-radius:5px;color:#c5d2e1;font-size:12px}.message-edited{font-size:10px;color:#d8b66d;margin-left:5px}.reaction-line{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.reaction-pill{border-radius:999px;background:#0b1d31;border:1px solid var(--line);padding:3px 8px;font-size:11px}.reply-compose-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;background:#122a43;border-top:1px solid var(--line);font-size:12px;color:var(--gold)}.reply-compose-bar[hidden]{display:none!important}.story-reply-context{display:flex;align-items:center;gap:6px;margin:4px 0 7px;padding:7px 9px;border-left:3px solid var(--gold);border-radius:5px;background:rgba(216,180,107,.10);color:var(--gold);font-size:11px;font-weight:650}
+.load-older{align-self:center;border:1px solid var(--line);border-radius:999px;background:#10243c;color:var(--gold);padding:8px 14px;font:inherit;font-size:12px;cursor:pointer}.load-older[hidden]{display:none!important}
 </style></head>
 <body>
 <header><button id="chatBackButton" type="button" aria-label="Back to inbox" title="Back to inbox" style="border:0;background:transparent;color:var(--gold);font-size:22px;padding:8px;cursor:pointer">←</button><strong id="chatHeaderTitle" style="font-size:14px;color:#f4f6fa">INBOX</strong></header>
@@ -23,7 +24,7 @@ let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=nu
 const $=id=>document.getElementById(id);
 function notice(t){$('notice').textContent=t||''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function init(){const {data:{session},error}=await db.auth.getSession();if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}me=session.user;await loadConversations();const requestedConversation=new URLSearchParams(location.search).get('conversation_id');if(requestedConversation){const {data:conversation,error:conversationError}=await db.from('conversations').select('id,participant_one,participant_two').eq('id',requestedConversation).maybeSingle();if(!conversationError&&conversation&&(conversation.participant_one===me.id||conversation.participant_two===me.id)){const peer=conversation.participant_one===me.id?conversation.participant_two:conversation.participant_one;await openConversation(conversation.id,peer)}else{notice('That conversation is unavailable.')}}}
+async function init(){const {data:{session},error}=await db.auth.getSession();if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}me=session.user;void loadConversations();startInboxRealtime();const requestedConversation=new URLSearchParams(location.search).get('conversation_id');if(requestedConversation){const {data:conversation,error:conversationError}=await db.from('conversations').select('id,participant_one,participant_two').eq('id',requestedConversation).maybeSingle();if(!conversationError&&conversation&&(conversation.participant_one===me.id||conversation.participant_two===me.id)){const peer=conversation.participant_one===me.id?conversation.participant_two:conversation.participant_one;await openConversation(conversation.id,peer)}else{notice('That conversation is unavailable.')}}}
 function inboxTime(value){
  if(!value)return '';
  const date=new Date(value),now=new Date();
@@ -56,45 +57,46 @@ function syncPeerPresence(){
  const online=Object.values(state||{}).flat().some(item=>item&&item.user_id===activePeer);
  renderPeerPresence(online);
 }
+let inboxChannel=null,inboxRefreshTimer=null;
+function startInboxRealtime(){
+ if(inboxChannel)void db.removeChannel(inboxChannel);
+ inboxChannel=db.channel('chat-inbox:'+me.id)
+  .on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>scheduleInboxRefresh())
+  .on('postgres_changes',{event:'*',schema:'public',table:'conversations'},()=>scheduleInboxRefresh())
+  .on('postgres_changes',{event:'*',schema:'public',table:'conversation_reads',filter:'user_id=eq.'+me.id},()=>scheduleInboxRefresh())
+  .subscribe();
+}
+function scheduleInboxRefresh(){
+ clearTimeout(inboxRefreshTimer);
+ inboxRefreshTimer=setTimeout(()=>{if(!activeId)void loadConversations();},180);
+}
 async function loadConversations(){
- const {data,error}=await db.from('conversations').select('id,participant_one,participant_two,last_message_at,updated_at').order('updated_at',{ascending:false});
+ const {data:conversations,error}=await db.from('conversations').select('id,participant_one,participant_two,last_message_at,updated_at').order('updated_at',{ascending:false});
  if(error){notice(error.message);return;}
- const conversations=data||[];
- if(!conversations.length){$('people').innerHTML='<div class="inbox-empty">No conversations yet.<br>Search a username above to start chatting.</div>';return;}
- const ids=[...new Set(conversations.map(c=>c.participant_one===me.id?c.participant_two:c.participant_one))];
- const conversationIds=conversations.map(c=>c.id);
- const [{data:profiles,error:profileError},{data:messages,error:messageError},{data:reads,error:readError}]=await Promise.all([
-  db.from('public_profiles').select('id,username,display_name,avatar_url').in('id',ids),
-  db.from('messages').select('id,conversation_id,sender_id,content,created_at,deleted_at').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(500),
-  db.from('conversation_reads').select('conversation_id,last_read_at').eq('user_id',me.id).in('conversation_id',conversationIds)
+ const rows=conversations||[];
+ if(!rows.length){$('people').innerHTML='<div class="inbox-empty">No conversations yet.<br>Search a username above to start chatting.</div>';return;}
+ const peerIds=[...new Set(rows.map(c=>c.participant_one===me.id?c.participant_two:c.participant_one))];
+ const [{data:profiles,error:profileError},{data:summaries,error:summaryError}]=await Promise.all([
+  db.from('public_profiles').select('id,username,display_name,avatar_url').in('id',peerIds),
+  db.rpc('get_chat_inbox_summary')
  ]);
  if(profileError)console.warn('Inbox profiles unavailable:',profileError);
- if(messageError)console.warn('Inbox previews unavailable:',messageError);
- if(readError)console.warn('Inbox read states unavailable:',readError);
+ if(summaryError)console.warn('Inbox summary unavailable:',summaryError);
  const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
- const latest=new Map(),unread=new Map(),readMap=new Map((reads||[]).map(r=>[r.conversation_id,new Date(r.last_read_at).getTime()]));
- (messages||[]).forEach(m=>{
-  if(!latest.has(m.conversation_id))latest.set(m.conversation_id,m);
-  if(m.sender_id!==me.id&&!m.deleted_at&&new Date(m.created_at).getTime()>(readMap.get(m.conversation_id)||0))
-   unread.set(m.conversation_id,(unread.get(m.conversation_id)||0)+1);
- });
- $('people').innerHTML=conversations.map(c=>{
-  const peerId=c.participant_one===me.id?c.participant_two:c.participant_one;
-  const p=profileMap.get(peerId);if(!p)return '';
-  const label=p.display_name||p.username||'AREWAVERSE member';
-  const initial=esc(label.trim().charAt(0).toUpperCase()||'A');
+ const summaryMap=new Map((summaries||[]).map(m=>[m.conversation_id,m]));
+ $('people').innerHTML=rows.map(c=>{
+  const peerId=c.participant_one===me.id?c.participant_two:c.participant_one,p=profileMap.get(peerId);
+  if(!p)return '';
+  const label=p.display_name||p.username||'AREWAVERSE member',initial=esc(label.trim().charAt(0).toUpperCase()||'A');
   const avatar=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" loading="lazy" onerror="this.remove()">':'';
-  const last=latest.get(c.id);
-  let preview=last?(last.deleted_at?'Message deleted':((last.sender_id===me.id?'You: ':'')+String(last.content||'').replace(/\\s+/g,' ').trim())):'Start a conversation';
+  const last=summaryMap.get(c.id);
+  let preview=last?(last.latest_deleted_at?'Message deleted':((last.latest_sender_id===me.id?'You: ':'')+String(last.latest_content||'').replace(/\\s+/g,' ').trim())):'Start a conversation';
   if(preview.length>64)preview=preview.slice(0,61)+'…';
-  const count=unread.get(c.id)||0;
-  const stamp=last?.created_at||c.last_message_at||c.updated_at;
-  return '<button class="person'+(activeId===c.id?' active':'')+'" data-id="'+peerId+'" data-conversation="'+c.id+'"><span class="inbox-avatar">'+avatar+'<span>'+initial+'</span></span><span class="inbox-copy"><span class="inbox-topline"><span class="inbox-name">'+esc(label)+'</span><time class="inbox-time">'+esc(inboxTime(stamp))+'</time></span><span class="inbox-bottomline"><span class="inbox-preview">'+esc(preview)+'</span><span class="inbox-unread"'+(count?'':' hidden')+'>'+ (count>99?'99+':count) +'</span></span><span class="inbox-username">@'+esc(p.username||'member')+'</span></span></button>';
+  const count=Number(last?.unread_count||0),stamp=last?.latest_created_at||c.last_message_at||c.updated_at;
+  return '<button class="person'+(activeId===c.id?' active':'')+'" data-id="'+peerId+'" data-conversation="'+c.id+'"><span class="inbox-avatar">'+avatar+'<span>'+initial+'</span></span><span class="inbox-copy"><span class="inbox-topline"><span class="inbox-name">'+esc(label)+'</span><time class="inbox-time">'+esc(inboxTime(stamp))+'</time></span><span class="inbox-bottomline"><span class="inbox-preview">'+esc(preview)+'</span><span class="inbox-unread"'+(count?'':' hidden')+'>'+(count>99?'99+':count)+'</span></span><span class="inbox-username">@'+esc(p.username||'member')+'</span></span></button>';
  }).join('')||'<div class="inbox-empty">Your conversations will appear here.</div>';
  $('people').querySelectorAll('button[data-conversation]').forEach(b=>b.onclick=()=>openConversation(b.dataset.conversation,b.dataset.id));
- void markIncomingReceipts(messages||[],false);
 }
-
 async function searchPeople(){const q=$('search').value.trim().replace(/^@/,'');if(q.length<2){$('people').innerHTML='';return}const {data,error}=await db.from('public_profiles').select('id,username,display_name,avatar_url').ilike('username',q+'%').neq('id',me.id).limit(12);if(error){notice(error.message);return}$('people').innerHTML=(data||[]).map(p=>{const label=p.display_name||p.username||'Member',avatar=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" loading="lazy" onerror="this.remove()">':'';return '<button class="person" data-id="'+p.id+'"><span class="inbox-avatar">'+avatar+'<span>'+esc(label.trim().charAt(0).toUpperCase()||'A')+'</span></span><span class="inbox-copy"><span class="inbox-name">'+esc(label)+'</span><span class="inbox-username">@'+esc(p.username)+' · Start chat</span></span></button>'}).join('');$('people').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const {data:id,error}=await db.rpc('start_direct_conversation',{p_other_user_id:b.dataset.id});if(error){notice(error.message);return}await openConversation(id,b.dataset.id)})}
 async function openConversation(id,peer){
  if(!activeId||activeId!==id)history.pushState({arewaverseChatConversation:id},'','chat.html?conversation_id='+encodeURIComponent(id));
@@ -105,7 +107,7 @@ async function openConversation(id,peer){
  if(previousPresenceChannel)void db.removeChannel(previousPresenceChannel);
  $('layout').classList.add('open');$('composer').hidden=false;
  const initialLabel='AREWAVERSE member';
- $('chatTitle').innerHTML='<span class="chat-peer-avatar">'+initialLabel.charAt(0)+'</span><span class="chat-peer-meta"><strong>'+initialLabel+'</strong><small>Private messages</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small></span>';
+ $('chatTitle').innerHTML='<span class="chat-peer-avatar">'+initialLabel.charAt(0)+'</span><span class="chat-peer-meta"><strong>'+initialLabel+'</strong><small>Private messages</small><small id="peerPresenceStatus" class="peer-presence">Checking status…</small><small id="typingStatus" class="peer-presence" hidden></small></span>';
  $('chatTitle').setAttribute('role','heading');$('chatTitle').setAttribute('aria-level','2');
  $('messages').innerHTML='';
  void loadMessages();
@@ -118,6 +120,7 @@ async function openConversation(id,peer){
   syncPeerPresence();
  });
  messageChannel=db.channel('conversation-'+id)
+  .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
   .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>{if(activeId===id)void loadMessages();})
   .on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},()=>{if(activeId===id)void loadMessages();})
   .subscribe();
@@ -162,18 +165,24 @@ function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map()){
  }).join('')||'<div class="empty">Say hello to start the conversation.</div>';
  $('messages').scrollTop=$('messages').scrollHeight;
 }
-async function loadMessages(){
- const conversationId=activeId;
- if(!conversationId)return;
- const version=++messageLoadVersion;
- const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,edited_at,deleted_at,story_id,reply_to_message_id').eq('conversation_id',conversationId).is('deleted_at',null).order('created_at',{ascending:true}).limit(200);
- if(error){if(activeId===conversationId)notice(error.message);return}
- if(activeId!==conversationId||version!==messageLoadVersion)return;
- const rows=data||[],ids=rows.map(m=>m.id);
- renderMessageRows(rows);
- void markIncomingReceipts(rows,true);
- void markConversationRead();
- if(!ids.length)return;
+let olderMessagesAvailable=false,olderMessagesLoading=false,oldestMessageCursor=null;
+function renderMessageRows(rows,receipts=[],reactions=[],parentMap=new Map(),preserveTop=null){
+ const messagesEl=$('messages');
+ messagesEl.innerHTML='<button id="loadOlderMessages" type="button" class="load-older"'+(olderMessagesAvailable?'':' hidden')+'>'+(olderMessagesLoading?'Loading…':'Load older messages')+'</button>'+rows.map(m=>{
+  const mine=m.sender_id===me.id,parent=m.reply_to_message_id?parentMap.get(m.reply_to_message_id):null;
+  const quote=parent?'<div class="reply-quote">'+esc(parent.deleted_at?'Message deleted':parent.content.slice(0,140))+'</div>':'';
+  const mineReactions=reactions.filter(r=>r.message_id===m.id);
+  const reactionLine=mineReactions.length?'<div class="reaction-line">'+mineReactions.map(r=>'<span class="reaction-pill">'+({like:'👍',love:'❤️',insightful:'💡',support:'🤝'}[r.reaction]||'👍')+'</span>').join('')+'</div>':'';
+  const receipt=mine?receipts.find(r=>r.message_id===m.id):null,status=receipt?.read_at?'✓✓ Read':receipt?.delivered_at?'✓✓ Delivered':'✓ Sent';
+  const statusHtml=mine?'<span class="message-status'+(receipt?.read_at?' read':'')+'" aria-label="'+status+'">'+status+'</span>':'';
+  return '<div class="bubble '+(mine?'mine':'')+'" data-message-id="'+m.id+'"><span class="sender-label">'+(mine?'You':esc($('chatTitle').querySelector('strong')?.textContent||'Member'))+'</span>'+quote+'<span class="bubble-content">'+esc(m.content)+'</span>'+(m.edited_at?'<span class="message-edited">edited</span>':'')+(m.story_id?'<div class="story-reply-context">↪ Replied to a Story</div>':'')+reactionLine+'<small>'+new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+statusHtml+'</small></div>';
+ }).join('')||'<div class="empty">Say hello to start the conversation.</div>';
+ const button=$('loadOlderMessages');if(button)button.onclick=loadOlderMessages;
+ if(preserveTop!==null)messagesEl.scrollTop=messagesEl.scrollHeight-preserveTop;
+ else messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+async function hydrateMessageExtras(rows,version,conversationId){
+ const ids=rows.map(m=>m.id);if(!ids.length)return;
  const parents=[...new Set(rows.map(m=>m.reply_to_message_id).filter(Boolean))];
  const [receiptResult,reactionResult,parentResult]=await Promise.all([
   db.from('message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),
@@ -181,10 +190,40 @@ async function loadMessages(){
   parents.length?db.from('messages').select('id,content,deleted_at').in('id',parents):Promise.resolve({data:[],error:null})
  ]);
  if(activeId!==conversationId||version!==messageLoadVersion)return;
- const receipts=receiptResult.error?[]:(receiptResult.data||[]);
- const reactions=reactionResult.error?[]:(reactionResult.data||[]);
- const parentMap=parentResult.error?new Map():new Map((parentResult.data||[]).map(m=>[m.id,m]));
- renderMessageRows(rows,receipts,reactions,parentMap);
+ const current=[...document.querySelectorAll('.bubble[data-message-id]')].map(el=>el.dataset.messageId);
+ const visible=rows.filter(m=>current.includes(m.id));
+ renderMessageRows([...new Map([...visible].map(m=>[m.id,m])).values()],receiptResult.error?[]:(receiptResult.data||[]),reactionResult.error?[]:(reactionResult.data||[]),parentResult.error?new Map():new Map((parentResult.data||[]).map(m=>[m.id,m])));
+}
+async function loadMessages(){
+ const conversationId=activeId;if(!conversationId)return;
+ const version=++messageLoadVersion;
+ const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,edited_at,deleted_at,story_id,reply_to_message_id').eq('conversation_id',conversationId).is('deleted_at',null).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50);
+ if(error){if(activeId===conversationId)notice(error.message);return;}
+ if(activeId!==conversationId||version!==messageLoadVersion)return;
+ const rows=(data||[]).reverse();window.currentChatRows=rows;olderMessagesAvailable=(data||[]).length===50;oldestMessageCursor=rows[0]?{created_at:rows[0].created_at,id:rows[0].id}:null;
+ renderMessageRows(rows);void markIncomingReceipts(rows,true);void markConversationRead();void hydrateMessageExtras(rows,version,conversationId);
+}
+async function loadOlderMessages(){
+ if(olderMessagesLoading||!olderMessagesAvailable||!oldestMessageCursor||!activeId)return;
+ olderMessagesLoading=true;
+ const conversationId=activeId,version=messageLoadVersion,el=$('messages'),beforeHeight=el.scrollHeight,beforeTop=el.scrollTop;
+ const cursor=oldestMessageCursor;
+ const {data,error}=await db.from('messages').select('id,sender_id,content,created_at,edited_at,deleted_at,story_id,reply_to_message_id').eq('conversation_id',conversationId).is('deleted_at',null).or('created_at.lt.'+cursor.created_at+',and(created_at.eq.'+cursor.created_at+',id.lt.'+cursor.id+')').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50);
+ if(error){olderMessagesLoading=false;notice(error.message);return;}
+ if(activeId!==conversationId||version!==messageLoadVersion)return;
+ const older=(data||[]).reverse(),existing=new Set([...document.querySelectorAll('.bubble[data-message-id]')].map(n=>n.dataset.messageId));
+ const merged=[...older.filter(m=>!existing.has(m.id)),...([...document.querySelectorAll('.bubble[data-message-id]')].map(()=>null).filter(Boolean))];
+ const currentIds=[...document.querySelectorAll('.bubble[data-message-id]')].map(n=>n.dataset.messageId);
+ const currentRows=window.currentChatRows||[];
+ const allRows=[...older.filter(m=>!existing.has(m.id)),...currentRows];
+ window.currentChatRows=allRows;
+ if(older.length){oldestMessageCursor={created_at:older[0].created_at,id:older[0].id};}
+ olderMessagesAvailable=(data||[]).length===50;olderMessagesLoading=false;
+ renderMessageRows(allRows,[],[],new Map(),beforeHeight-beforeTop);
+ const ids=allRows.map(m=>m.id),parents=[...new Set(allRows.map(m=>m.reply_to_message_id).filter(Boolean))];
+ const [rr,rx,pr]=await Promise.all([db.from('message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids),parents.length?db.from('messages').select('id,content,deleted_at').in('id',parents):Promise.resolve({data:[],error:null})]);
+ if(activeId!==conversationId||version!==messageLoadVersion)return;
+ renderMessageRows(allRows,rr.data||[],rx.data||[],new Map((pr.data||[]).map(m=>[m.id,m])),beforeHeight-beforeTop);
 }
 let selectedMessageId=null,pressTimer=null,longPressTriggered=false;
 function closeMessageSheet(){$('messageSheetBackdrop').classList.remove('open');selectedMessageId=null;}
@@ -231,11 +270,21 @@ function backToInbox(){
  activeId=null;activePeer=null;$('layout').classList.remove('open');$('composer').hidden=true;$('messageText').value='';
  $('messages').innerHTML='<div class="empty">Choose a conversation to view messages.</div>';
  $('chatTitle').innerHTML='<span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span>';
- notice('');loadConversations();
+ notice('');window.currentChatRows=[];void loadConversations();
 }
 window.addEventListener('popstate',()=>{if(activeId){backToInbox();history.replaceState({arewaverseChatInbox:true},'', 'chat.html');}});
 $('chatBackButton').addEventListener('click',()=>{if(activeId&&history.state?.arewaverseChatConversation){history.back();}else{backToInbox();history.replaceState({arewaverseChatInbox:true},'', 'chat.html');}});
 $('search').addEventListener('input',()=>{clearTimeout(window.searchTimer);window.searchTimer=setTimeout(searchPeople,250)});
+let typingSendTimer=null,typingStopTimer=null,lastTypingSent=0;
+function sendTyping(active){
+ if(!presenceChannel||!activeId)return;
+ const now=Date.now();if(active&&now-lastTypingSent<900)return;lastTypingSent=now;
+ void presenceChannel.send({type:'broadcast',event:'typing',payload:{user_id:me.id,active:!!active}});
+}
+$('messageText').addEventListener('input',()=>{
+ if(!$('messageText').value.trim())return;
+ sendTyping(true);clearTimeout(typingStopTimer);typingStopTimer=setTimeout(()=>sendTyping(false),1400);
+});
 $('composer').addEventListener('submit',async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeId)return;const btn=$('composer').querySelector('button');btn.disabled=true;const {error}=await db.from('messages').insert({conversation_id:activeId,sender_id:me.id,content,reply_to_message_id:replyingToMessageId});btn.disabled=false;if(error){notice(error.message);return}$('messageText').value='';replyingToMessageId=null;$('replyComposeBar').hidden=true;notice('');await loadMessages()});
 init();
 </script></body></html>
