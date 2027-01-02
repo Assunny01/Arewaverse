@@ -3371,6 +3371,7 @@ async function openStory(storyId,sequence=null){
       console.error('Story reply failed:',error);
       status.textContent=error.message||'Could not send your reply. Please try again.';
       button.disabled=false;
+    }
     });
   }
   const viewers=document.getElementById('storyViewersButton');
