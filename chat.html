@@ -24,7 +24,7 @@ let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=nu
 const $=id=>document.getElementById(id);
 function notice(t){$('notice').textContent=t||''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function init(){const {data:{session},error}=await db.auth.getSession();if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}me=session.user;void loadConversations();startInboxRealtime();const requestedConversation=new URLSearchParams(location.search).get('conversation_id');if(requestedConversation){const {data:conversation,error:conversationError}=await db.from('conversations').select('id,participant_one,participant_two').eq('id',requestedConversation).maybeSingle();if(!conversationError&&conversation&&(conversation.participant_one===me.id||conversation.participant_two===me.id)){const peer=conversation.participant_one===me.id?conversation.participant_two:conversation.participant_one;await openConversation(conversation.id,peer)}else{notice('That conversation is unavailable.')}}}
+async function init(){const {data:{session},error}=await db.auth.getSession();if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}me=session.user;const {data:myPrivacy}=await db.from('member_privacy_settings').select('show_read_receipts').eq('user_id',me.id).maybeSingle();myReadReceiptsEnabled=myPrivacy?.show_read_receipts!==false;void loadConversations();startInboxRealtime();const requestedConversation=new URLSearchParams(location.search).get('conversation_id');if(requestedConversation){const {data:conversation,error:conversationError}=await db.from('conversations').select('id,participant_one,participant_two').eq('id',requestedConversation).maybeSingle();if(!conversationError&&conversation&&(conversation.participant_one===me.id||conversation.participant_two===me.id)){const peer=conversation.participant_one===me.id?conversation.participant_two:conversation.participant_one;await openConversation(conversation.id,peer)}else{notice('That conversation is unavailable.')}}}
 function inboxTime(value){
  if(!value)return '';
  const date=new Date(value),now=new Date();
@@ -33,6 +33,7 @@ function inboxTime(value){
  if(days<7)return date.toLocaleDateString([],{weekday:'short'});
  return date.toLocaleDateString([],{day:'numeric',month:'short'});
 }
+let myReadReceiptsEnabled=true;
 async function markIncomingReceipts(rows,markRead=false){
  const incoming=(rows||[]).filter(m=>m.sender_id!==me.id&&!m.deleted_at);
  if(!incoming.length)return;
@@ -42,7 +43,7 @@ async function markIncomingReceipts(rows,markRead=false){
  const {error:insertError}=await db.from('message_receipts').upsert(seed,{onConflict:'message_id,user_id',ignoreDuplicates:true});
  if(insertError){console.warn('Message delivery receipt could not be created:',insertError);return;}
  const patch={delivered_at:now};
- if(markRead)patch.read_at=now;
+ if(markRead&&myReadReceiptsEnabled)patch.read_at=now;
  const {error:updateError}=await db.from('message_receipts').update(patch).in('message_id',ids).eq('user_id',me.id);
  if(updateError)console.warn('Message receipt could not be updated:',updateError);
 }
@@ -59,7 +60,7 @@ function renderPeerPresence(isOnline){
  if(isOnline&&peerOnlineVisible){status.textContent='Active now';status.classList.add('online');return;}
  status.classList.remove('online');
  status.textContent=peerLastSeenVisible?relativeActive(peerLastSeenAt):'';
- if(peerLastSeenVisible&&!isOnline&&peerLastSeenAt&&Date.now()-new Date(peerLastSeenAt).getTime()<300000)status.textContent='Active now';
+
 }
 async function syncPeerPresence(){
  if(!activePeer||!activeId)return;
