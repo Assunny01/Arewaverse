@@ -73,7 +73,7 @@ async function updateChatLastSeen(){
  const {error}=await db.from('member_presence').upsert({user_id:me.id,last_seen_at:new Date().toISOString()},{onConflict:'user_id'});
  if(error)console.warn('Chat last-seen heartbeat unavailable:',error);
 }
-function syncPeerPresence(){
+async function syncPeerPresence(){
  if(!activePeer||!activeId)return;
  const [{data:settings},{data:presence}]=await Promise.all([
   db.from('member_privacy_settings').select('show_online_status,show_last_seen').eq('user_id',activePeer).maybeSingle(),
