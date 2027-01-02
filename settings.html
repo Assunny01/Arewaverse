@@ -38,13 +38,16 @@ async function init(){
  if(data){$('online').checked=data.show_online_status;$('lastSeen').checked=data.show_last_seen;$('readReceipts').checked=data.show_read_receipts}
  ['online','lastSeen','readReceipts'].forEach(id=>$(id).addEventListener('change',()=>save(session.user.id)));
 }
-let saving=false;
-async function save(userId){
- if(saving)return;saving=true;
+let saveQueue=Promise.resolve(),saveRevision=0;
+function save(userId){
+ const revision=++saveRevision;
+ const values={user_id:userId,show_online_status:$('online').checked,show_last_seen:$('lastSeen').checked,show_read_receipts:$('readReceipts').checked,updated_at:new Date().toISOString()};
  $('saveStatus').textContent='Saving…';
- const {error}=await db.from('member_privacy_settings').upsert({user_id:userId,show_online_status:$('online').checked,show_last_seen:$('lastSeen').checked,show_read_receipts:$('readReceipts').checked,updated_at:new Date().toISOString()},{onConflict:'user_id'});
- $('saveStatus').textContent=error?'Could not save: '+error.message:'Privacy settings saved.';
- saving=false;
+ saveQueue=saveQueue.then(async()=>{
+  const {error}=await db.from('member_privacy_settings').upsert(values,{onConflict:'user_id'});
+  if(revision===saveRevision)$('saveStatus').textContent=error?'Could not save: '+error.message:'Privacy settings saved.';
+ });
+ return saveQueue;
 }
 init();
 </script>
