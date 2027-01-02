@@ -158,9 +158,9 @@ async function openConversation(id,peer){
  presenceChannel=db.channel('conversation:'+id+':presence',{config:{private:true,presence:{key:me.id}}})
   .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
   .subscribe();
- ownPresenceChannel=db.channel('member-presence:'+id+':'+me.id,{config:{private:true,presence:{key:me.id}}})
+ ownPresenceChannel=db.channel('member-presence:'+me.id,{config:{private:true,presence:{key:me.id}}})
   .subscribe(async status=>{if(activeId!==id)return;if(status==='SUBSCRIBED'){const {error}=await ownPresenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});if(error)console.warn('Presence tracking unavailable:',error);}});
- peerPresenceChannel=db.channel('member-presence:'+id+':'+peer,{config:{private:true,presence:{key:peer}}})
+ peerPresenceChannel=db.channel('member-presence:'+peer,{config:{private:true,presence:{key:peer}}})
   .on('presence',{event:'sync'},()=>void syncPeerPresence())
   .on('presence',{event:'join'},()=>void syncPeerPresence())
   .on('presence',{event:'leave'},()=>void syncPeerPresence())
