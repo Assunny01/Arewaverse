@@ -59,9 +59,9 @@ function renderPeerPresence(isOnline){
  const status=$('peerPresenceStatus');if(!status)return;
  if(isOnline&&peerOnlineVisible){status.textContent='Active now';status.classList.add('online');return;}
  status.classList.remove('online');
- if(peerLastSeenVisible&&peerLastSeenAt&&Date.now()-new Date(peerLastSeenAt).getTime()<300000){status.textContent='Active now';return;}
+ const withinGrace=peerLastSeenAt&&Date.now()-new Date(peerLastSeenAt).getTime()<300000;
+ if(withinGrace&&peerLastSeenVisible){status.textContent='Recently active';return;}
  status.textContent=peerLastSeenVisible?relativeActive(peerLastSeenAt):'';
-
 }
 async function syncPeerPresence(){
  if(!activePeer||!activeId)return;
