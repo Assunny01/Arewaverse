@@ -20,7 +20,7 @@ const IS_DEV_PREVIEW=window.location.hostname.startsWith('deploy-preview-');
 const SUPABASE_URL=IS_DEV_PREVIEW?'https://yiwtgqxyudfdtlsmwgcr.supabase.co':'https://mchsdzxfwvblpqqqarvz.supabase.co';
 const SUPABASE_KEY=IS_DEV_PREVIEW?'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe':'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 const db=createClient(SUPABASE_URL,SUPABASE_KEY);
-let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=null,ownPresenceChannel=null,peerPresenceChannel=null;
+let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=null,ownPresenceChannel=null,peerPresenceChannel=null,chatHeartbeatTimer=null;
 const $=id=>document.getElementById(id);
 function notice(t){$('notice').textContent=t||''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -67,8 +67,8 @@ async function syncPeerPresence(){
   db.from('member_presence').select('last_seen_at').eq('user_id',activePeer).maybeSingle()
  ]);
  if(activePeer!==window.chatPresencePeer)return;
- peerOnlineVisible=settings?.show_online_status!==false;
- peerLastSeenVisible=settings?.show_last_seen!==false;
+ peerOnlineVisible=settings?.show_online_status===true;
+ peerLastSeenVisible=settings?.show_last_seen===true;
  peerLastSeenAt=presence?.last_seen_at||null;
  const state=peerPresenceChannel?.presenceState()||{};
  const online=Object.values(state).flat().some(item=>item&&item.user_id===activePeer);
@@ -146,13 +146,18 @@ async function openConversation(id,peer){
   .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
   .subscribe();
  ownPresenceChannel=db.channel('member-presence:'+id+':'+me.id,{config:{private:true,presence:{key:me.id}}})
-  .subscribe(async status=>{if(activeId!==id)return;if(status==='SUBSCRIBED'){const {error}=await ownPresenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});if(error)console.warn('Presence tracking unavailable:',error);}});
+  .subscribe(async status=>{if(activeId!==id)return;if(status==='SUBSCRIBED'){const {error}=await ownPresenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});if(error)console.warn('Presence tracking unavailable:',error);void updateChatLastSeen();if(chatHeartbeatTimer)clearInterval(chatHeartbeatTimer);chatHeartbeatTimer=setInterval(()=>{if(document.visibilityState==='visible'&&activeId===id)void updateChatLastSeen();},60000);}});
  peerPresenceChannel=db.channel('member-presence:'+id+':'+peer,{config:{private:true,presence:{key:peer}}})
   .on('presence',{event:'sync'},()=>void syncPeerPresence())
   .on('presence',{event:'join'},()=>void syncPeerPresence())
   .on('presence',{event:'leave'},()=>void syncPeerPresence())
   .subscribe(()=>{if(activeId===id)void syncPeerPresence();});
  void syncPeerPresence();
+}
+async function updateChatLastSeen(){
+ if(!me?.id)return;
+ const {error}=await db.from('member_presence').upsert({user_id:me.id,last_seen_at:new Date().toISOString()},{onConflict:'user_id'});
+ if(error)console.warn('Chat last-seen heartbeat unavailable:',error);
 }
 async function markConversationRead(){
  if(!activeId||!me?.id)return;
@@ -291,6 +296,7 @@ function backToInbox(){
  if(presenceChannel){db.removeChannel(presenceChannel);presenceChannel=null;}
  if(ownPresenceChannel){db.removeChannel(ownPresenceChannel);ownPresenceChannel=null;}
  if(peerPresenceChannel){db.removeChannel(peerPresenceChannel);peerPresenceChannel=null;}
+ if(chatHeartbeatTimer){clearInterval(chatHeartbeatTimer);chatHeartbeatTimer=null;}
  activeId=null;activePeer=null;$('layout').classList.remove('open');$('composer').hidden=true;$('messageText').value='';
  $('messages').innerHTML='<div class="empty">Choose a conversation to view messages.</div>';
  $('chatTitle').innerHTML='<span class="chat-peer-avatar">A</span><span class="chat-peer-meta"><strong>Choose a conversation</strong><small>Private messages</small></span>';
