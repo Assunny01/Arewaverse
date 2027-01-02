@@ -24,7 +24,7 @@ let me=null,activeId=null,activePeer=null,messageChannel=null,presenceChannel=nu
 const $=id=>document.getElementById(id);
 function notice(t){$('notice').textContent=t||''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function init(){const {data:{session},error}=await db.auth.getSession();if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}me=session.user;await ensurePrivacySettings(me.id);const {data:myPrivacy}=await db.from('member_privacy_settings').select('show_read_receipts').eq('user_id',me.id).maybeSingle();myReadReceiptsEnabled=myPrivacy?.show_read_receipts!==false;void loadConversations();startInboxRealtime();const requestedConversation=new URLSearchParams(location.search).get('conversation_id');if(requestedConversation){const {data:conversation,error:conversationError}=await db.from('conversations').select('id,participant_one,participant_two').eq('id',requestedConversation).maybeSingle();if(!conversationError&&conversation&&(conversation.participant_one===me.id||conversation.participant_two===me.id)){const peer=conversation.participant_one===me.id?conversation.participant_two:conversation.participant_one;await openConversation(conversation.id,peer)}else{notice('That conversation is unavailable.')}}}
+async function init(){const {data:{session},error}=await db.auth.getSession();if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}me=session.user;await ensurePrivacySettings(me.id);const {data:myPrivacy}=await db.from('member_privacy_settings').select('show_read_receipts').eq('user_id',me.id).maybeSingle();myReadReceiptsEnabled=myPrivacy?.show_read_receipts!==false;void updateChatLastSeen();if(ownPresenceTimer)clearInterval(ownPresenceTimer);ownPresenceTimer=setInterval(()=>{if(document.visibilityState==='visible')void updateChatLastSeen();},60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void updateChatLastSeen();});void loadConversations();startInboxRealtime();const requestedConversation=new URLSearchParams(location.search).get('conversation_id');if(requestedConversation){const {data:conversation,error:conversationError}=await db.from('conversations').select('id,participant_one,participant_two').eq('id',requestedConversation).maybeSingle();if(!conversationError&&conversation&&(conversation.participant_one===me.id||conversation.participant_two===me.id)){const peer=conversation.participant_one===me.id?conversation.participant_two:conversation.participant_one;await openConversation(conversation.id,peer)}else{notice('That conversation is unavailable.')}}}
 function inboxTime(value){
  if(!value)return '';
  const date=new Date(value),now=new Date();
@@ -60,10 +60,10 @@ function renderPeerPresence(isOnline){
  if(isOnline&&peerOnlineVisible){status.textContent='Active now';status.classList.add('online');return;}
  status.classList.remove('online');
  const withinGrace=peerLastSeenAt&&Date.now()-new Date(peerLastSeenAt).getTime()<300000;
- if(withinGrace&&peerLastSeenVisible){status.textContent='Recently active';return;}
+ if(withinGrace&&peerLastSeenVisible){status.textContent=peerOnlineVisible?'Active now':'Recently active';return;}
  status.textContent=peerLastSeenVisible?relativeActive(peerLastSeenAt):'';
 }
-async async function ensurePrivacySettings(userId){
+async function ensurePrivacySettings(userId){
  if(!userId)return;
  const {error}=await db.from('member_privacy_settings').upsert({user_id:userId},{onConflict:'user_id',ignoreDuplicates:true});
  if(error)console.warn('Privacy defaults could not be initialized:',error);
@@ -159,7 +159,7 @@ async function openConversation(id,peer){
   .on('broadcast',{event:'typing'},payload=>{if(activeId!==id||payload.payload?.user_id===me.id)return;const el=$('typingStatus');if(el){el.textContent='Typing…';el.hidden=false;clearTimeout(window.peerTypingTimer);window.peerTypingTimer=setTimeout(()=>{el.hidden=true;},1800);}})
   .subscribe();
  ownPresenceChannel=db.channel('member-presence:'+id+':'+me.id,{config:{private:true,presence:{key:me.id}}})
-  .subscribe(async status=>{if(activeId!==id)return;if(status==='SUBSCRIBED'){const {error}=await ownPresenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});if(error)console.warn('Presence tracking unavailable:',error);void updateChatLastSeen();if(ownPresenceTimer)clearInterval(ownPresenceTimer);ownPresenceTimer=setInterval(()=>{if(document.visibilityState==='visible')void updateChatLastSeen();},60000);}});
+  .subscribe(async status=>{if(activeId!==id)return;if(status==='SUBSCRIBED'){const {error}=await ownPresenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});if(error)console.warn('Presence tracking unavailable:',error);}});
  peerPresenceChannel=db.channel('member-presence:'+id+':'+peer,{config:{private:true,presence:{key:peer}}})
   .on('presence',{event:'sync'},()=>void syncPeerPresence())
   .on('presence',{event:'join'},()=>void syncPeerPresence())
