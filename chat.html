@@ -59,6 +59,7 @@ function renderPeerPresence(isOnline){
  const status=$('peerPresenceStatus');if(!status)return;
  if(isOnline&&peerOnlineVisible){status.textContent='Active now';status.classList.add('online');return;}
  status.classList.remove('online');
+ if(peerLastSeenVisible&&peerLastSeenAt&&Date.now()-new Date(peerLastSeenAt).getTime()<300000){status.textContent='Active now';return;}
  status.textContent=peerLastSeenVisible?relativeActive(peerLastSeenAt):'';
 
 }
@@ -69,8 +70,8 @@ async function syncPeerPresence(){
   db.from('member_presence').select('last_seen_at').eq('user_id',activePeer).maybeSingle()
  ]);
  if(activePeer!==window.chatPresencePeer)return;
- peerOnlineVisible=settings?.show_online_status===true;
- peerLastSeenVisible=settings?.show_last_seen===true;
+ peerOnlineVisible=settings?.show_online_status!==false;
+ peerLastSeenVisible=settings?.show_last_seen!==false;
  peerLastSeenAt=presence?.last_seen_at||null;
  const state=peerPresenceChannel?.presenceState()||{};
  const online=Object.values(state).flat().some(item=>item&&item.user_id===activePeer);
