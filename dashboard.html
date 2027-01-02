@@ -1349,6 +1349,19 @@ const supabase = createClient(
   SUPABASE_KEY
 );
 
+let presenceHeartbeatTimer=null;
+async function updateMemberPresence(userId){
+  if(!userId)return;
+  const {error}=await supabase.from('member_presence').upsert({user_id:userId,last_seen_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)console.warn('Presence heartbeat unavailable:',error);
+}
+function startMemberPresence(userId){
+  if(!userId)return;
+  void updateMemberPresence(userId);
+  if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
+  presenceHeartbeatTimer=setInterval(()=>{if(document.visibilityState==='visible')void updateMemberPresence(userId);},60000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void updateMemberPresence(userId);});
+}
 function showAvatar(element, name, photoUrl){
   if(!element)return;
   if(photoUrl){
@@ -1371,6 +1384,7 @@ async function loadDashboard(){
   const {data:{session}, error} = await supabase.auth.getSession();
   const user=session?.user||null;
   currentUserId = user?.id || null;
+  if(user&&!user.is_anonymous)startMemberPresence(user.id);
   const isPublicVisitor = !currentUserId;
   document.body.classList.toggle('public-visitor',isPublicVisitor);
   const logoutButton=document.getElementById('logoutBtn');
