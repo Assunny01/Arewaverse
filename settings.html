@@ -30,9 +30,17 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const preview=location.hostname.startsWith('deploy-preview-');
 const db=createClient(preview?'https://yiwtgqxyudfdtlsmwgcr.supabase.co':'https://mchsdzxfwvblpqqqarvz.supabase.co',preview?'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe':'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7');
 const $=id=>document.getElementById(id);
+let presenceTimer=null;
+async function touchPresence(userId){
+ const {error}=await db.from('member_presence').upsert({user_id:userId,last_seen_at:new Date().toISOString()},{onConflict:'user_id'});
+ if(error)console.warn('Presence heartbeat unavailable:',error);
+}
 async function init(){
  const {data:{session},error}=await db.auth.getSession();
  if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}
+ await db.from('member_privacy_settings').upsert({user_id:session.user.id},{onConflict:'user_id',ignoreDuplicates:true});
+ void touchPresence(session.user.id);presenceTimer=setInterval(()=>{if(document.visibilityState==='visible')void touchPresence(session.user.id);},60000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void touchPresence(session.user.id);});
  const {data,error:readError}=await db.from('member_privacy_settings').select('show_online_status,show_last_seen,show_read_receipts').eq('user_id',session.user.id).maybeSingle();
  if(readError){$('saveStatus').textContent='Could not load privacy settings. '+readError.message;return}
  if(data){$('online').checked=data.show_online_status;$('lastSeen').checked=data.show_last_seen;$('readReceipts').checked=data.show_read_receipts}
