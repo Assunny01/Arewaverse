@@ -202,7 +202,7 @@ async function hydrateMessageExtras(rows,version,conversationId){
  const ids=rows.map(m=>m.id);if(!ids.length)return;
  const parents=[...new Set(rows.map(m=>m.reply_to_message_id).filter(Boolean))];
  const [receiptResult,reactionResult,parentResult]=await Promise.all([
-  db.from('message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),
+  db.from('chat_message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),
   db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids),
   parents.length?db.from('messages').select('id,content,deleted_at').in('id',parents):Promise.resolve({data:[],error:null})
  ]);
@@ -243,7 +243,7 @@ async function loadOlderMessages(){
  olderMessagesAvailable=(data||[]).length===50;olderMessagesLoading=false;
  renderMessageRows(allRows,[],[],new Map(),beforeHeight-beforeTop);
  const ids=allRows.map(m=>m.id),parents=[...new Set(allRows.map(m=>m.reply_to_message_id).filter(Boolean))];
- const [rr,rx,pr]=await Promise.all([db.from('message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids),parents.length?db.from('messages').select('id,content,deleted_at').in('id',parents):Promise.resolve({data:[],error:null})]);
+ const [rr,rx,pr]=await Promise.all([db.from('chat_message_receipts').select('message_id,delivered_at,read_at').in('message_id',ids),db.from('message_reactions').select('message_id,user_id,reaction').in('message_id',ids),parents.length?db.from('messages').select('id,content,deleted_at').in('id',parents):Promise.resolve({data:[],error:null})]);
  if(activeId!==conversationId||version!==messageLoadVersion)return;
  renderMessageRows(allRows,rr.data||[],rx.data||[],new Map((pr.data||[]).map(m=>[m.id,m])),beforeHeight-beforeTop);
 }
