@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings & Privacy | AREWAVERSE</title>
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#10243c;--line:#233b56;--gold:#d8b66d;--muted:#9aabc0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f6fa;font:15px system-ui,sans-serif}header{height:62px;padding:0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);background:#0a1b30;position:sticky;top:0}a{color:var(--gold);text-decoration:none}.wrap{max-width:760px;margin:24px auto;padding:0 16px}.intro{color:var(--muted);line-height:1.6}.section{margin-top:20px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px}.section h2{font-size:16px;margin:0 0 6px}.setting{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:16px 0;border-top:1px solid var(--line)}.setting:first-of-type{margin-top:12px}.setting strong{display:block;font-size:14px}.setting small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:4px}.switch{width:48px;height:28px;flex:0 0 48px;position:relative}.switch input{opacity:0;width:0;height:0}.track{position:absolute;inset:0;background:#40546b;border-radius:30px;cursor:pointer;transition:.2s}.track:before{content:"";position:absolute;width:20px;height:20px;left:4px;top:4px;background:white;border-radius:50%;transition:.2s}.switch input:checked+.track{background:#b9944e}.switch input:checked+.track:before{transform:translateX(20px)}.switch input:focus-visible+.track{outline:2px solid white;outline-offset:3px}#saveStatus{color:var(--gold);font-size:13px;min-height:20px;margin-top:12px}.back{border:0;background:transparent;color:var(--gold);font-size:22px;cursor:pointer}button:disabled{opacity:.5}@media(max-width:600px){.wrap{margin:12px auto}.section{padding:15px}.setting{gap:10px}}
+</style>
+</head>
+<body>
+<header><button class="back" onclick="history.back()" aria-label="Back">←</button><strong>SETTINGS & PRIVACY</strong></header>
+<main class="wrap">
+<h1 style="font-size:23px;margin:8px 0">Privacy</h1>
+<p class="intro">Control what other members can see about your activity. Changes apply to your account and can be updated anytime.</p>
+<section class="section">
+<h2>Activity status</h2>
+<p class="intro" style="font-size:13px;margin:5px 0 0">Choose whether members you have a conversation with can see when you are active or when you were last active.</p>
+<label class="setting"><span><strong>Show online status</strong><small>Allow conversation members to see “Active now” while you are using AREWAVERSE.</small></span><span class="switch"><input id="online" type="checkbox" checked><span class="track"></span></span></label>
+<label class="setting"><span><strong>Show last seen</strong><small>After five minutes of inactivity, show an approximate “Active X minutes ago” status.</small></span><span class="switch"><input id="lastSeen" type="checkbox" checked><span class="track"></span></span></label>
+</section>
+<section class="section">
+<h2>Messages</h2>
+<label class="setting"><span><strong>Read receipts</strong><small>When enabled, people can see when you have read their messages. If disabled, your read status is hidden from them.</small></span><span class="switch"><input id="readReceipts" type="checkbox" checked><span class="track"></span></span></label>
+</section>
+<div id="saveStatus" role="status" aria-live="polite"></div>
+</main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const preview=location.hostname.startsWith('deploy-preview-');
+const db=createClient(preview?'https://yiwtgqxyudfdtlsmwgcr.supabase.co':'https://mchsdzxfwvblpqqqarvz.supabase.co',preview?'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe':'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7');
+const $=id=>document.getElementById(id);
+async function init(){
+ const {data:{session},error}=await db.auth.getSession();
+ if(error||!session?.user||session.user.is_anonymous){location.href='login.html';return}
+ const {data,error:readError}=await db.from('member_privacy_settings').select('show_online_status,show_last_seen,show_read_receipts').eq('user_id',session.user.id).maybeSingle();
+ if(readError){$('saveStatus').textContent='Could not load privacy settings. '+readError.message;return}
+ if(data){$('online').checked=data.show_online_status;$('lastSeen').checked=data.show_last_seen;$('readReceipts').checked=data.show_read_receipts}
+ ['online','lastSeen','readReceipts'].forEach(id=>$(id).addEventListener('change',()=>save(session.user.id)));
+}
+let saving=false;
+async function save(userId){
+ if(saving)return;saving=true;
+ $('saveStatus').textContent='Saving…';
+ const {error}=await db.from('member_privacy_settings').upsert({user_id:userId,show_online_status:$('online').checked,show_last_seen:$('lastSeen').checked,show_read_receipts:$('readReceipts').checked,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ $('saveStatus').textContent=error?'Could not save: '+error.message:'Privacy settings saved.';
+ saving=false;
+}
+init();
+</script>
+</body></html>
