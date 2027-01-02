@@ -18,6 +18,8 @@
 }
 
 * { box-sizing:border-box; }
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+#aboutSection,#contributionsSection{scroll-margin-top:84px}
 
 body {
   margin:0;
@@ -197,6 +199,8 @@ a { color:inherit; text-decoration:none; }
   flex:0 0 auto;padding:9px 14px;border:1px solid transparent;
   border-radius:18px;background:rgba(7,20,38,.34);color:var(--muted);
 }
+.profile-activity-tabs button{flex:0 0 auto;padding:9px 16px;border:1px solid transparent;border-radius:18px;background:rgba(7,20,38,.34);color:var(--muted);font:inherit;cursor:pointer}
+.profile-activity-tabs button.active{color:var(--navy);background:var(--gold);border-color:var(--gold);font-weight:bold}
 .profile-tabs .active {
   color:var(--navy);
   background:var(--gold);
@@ -228,6 +232,7 @@ a { color:inherit; text-decoration:none; }
 }
 
 .profile-post-list{display:grid;gap:12px}
+.profile-post-list[hidden]{display:none!important}
 .member-post{
   background:linear-gradient(145deg,rgba(7,20,38,.55),rgba(16,35,59,.7));
   border:1px solid rgba(216,180,107,.16);border-radius:15px;padding:16px;
@@ -236,6 +241,7 @@ a { color:inherit; text-decoration:none; }
 .member-post-type{margin-left:auto;color:var(--gold);font-size:11px;text-transform:capitalize}
 .member-post-time{color:var(--muted);font-size:11px}
 .member-post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:14px}
+.member-post-media{display:block;width:100%;max-height:560px;object-fit:contain;margin-top:12px;border-radius:12px;background:#071426}
 .member-post-location{color:var(--muted);font-size:11px;margin-top:10px}
 .member-post-audience{color:var(--muted);font-size:11px;margin-top:10px}
 .edit-modal[hidden]{display:none}
@@ -280,86 +286,654 @@ a { color:inherit; text-decoration:none; }
   .section { padding:18px; }
   .action { padding:10px 15px; }
 }
+
+/* AREWAVERSE profile visual refinement */
+.profile-card{border-color:rgba(216,180,107,.34);box-shadow:0 22px 64px rgba(0,0,0,.28)}
+.cover{height:230px;background:
+ radial-gradient(ellipse at 78% 20%,rgba(216,180,107,.20),transparent 34%),
+ radial-gradient(circle at 78% 28%,transparent 0 72px,rgba(216,180,107,.28) 73px 74px,transparent 75px),
+ radial-gradient(circle at 78% 28%,transparent 0 112px,rgba(234,240,248,.16) 113px 114px,transparent 115px),
+ linear-gradient(118deg,#061326 0%,#123657 48%,#0B1B30 100%)}
+.profile-content{padding-left:34px;padding-right:34px}
+.identity{gap:22px;margin-top:-64px}
+.avatar-wrap{width:132px;height:132px;flex-basis:132px;border-width:5px;box-shadow:0 0 0 3px rgba(216,180,107,.25),0 12px 32px rgba(0,0,0,.42)}
+.name{font-size:clamp(23px,4vw,30px);letter-spacing:-.35px}
+.username{font-size:13px;letter-spacing:.2px}
+.bio{max-width:720px;margin-top:13px;font-size:14px}
+.profile-actions{padding:5px 0 15px}
+.action{min-height:40px;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.action:hover{transform:translateY(-1px);background:rgba(216,180,107,.1)}
+.action.primary:hover{background:#e5c47e}
+.profile-stats{margin:8px 0 12px;padding:17px 0;border-top-color:rgba(216,180,107,.16);border-bottom-color:rgba(216,180,107,.16)}
+.profile-stat{min-width:132px;padding-left:4px}
+.profile-stat strong{font-size:22px;font-variant-numeric:tabular-nums}
+.profile-stat span{font-size:10px;letter-spacing:1px}
+.profile-tabs{gap:8px;padding-top:15px}
+.profile-tabs a{padding:10px 18px;border-radius:12px;font-weight:700;transition:background .18s ease,color .18s ease}
+.profile-tabs a:not(.active):hover{color:var(--white);background:rgba(216,180,107,.09)}
+.about-card,.section{box-shadow:0 12px 34px rgba(0,0,0,.13)}
+.about-card{padding:24px 26px}
+.about-heading{justify-content:space-between;flex-wrap:wrap}
+.about-heading h2,.section h2{font-size:16px}
+.profile-activity-tabs{margin:0 0 15px;padding:0 0 12px;border-bottom:1px solid rgba(216,180,107,.14)}
+.profile-activity-tabs button{padding:9px 17px;border-radius:11px}
+.member-post{padding:18px;border-color:rgba(216,180,107,.2);transition:border-color .18s ease,transform .18s ease}
+.member-post:hover{border-color:rgba(216,180,107,.42);transform:translateY(-1px)}
+.member-post-content{font-size:14px;line-height:1.8}
+@media(max-width:600px){
+ .cover{height:166px}
+ .profile-content{padding:0 16px 17px}
+ .identity{align-items:flex-end;gap:12px;margin-top:-49px}
+ .avatar-wrap{width:104px;height:104px;flex-basis:104px}
+ .name{font-size:20px}
+ .profile-kicker{font-size:9px;letter-spacing:1.3px}
+ .profile-edit-row{gap:7px}
+ .profile-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:13px 0}
+ .profile-stat{min-width:0;margin:0;padding:4px 10px 4px 2px}
+ .profile-stat:nth-child(2){padding-left:14px;border-right:0}
+ .profile-stat strong{font-size:19px}
+ .profile-tabs{padding-top:12px}
+ .profile-tabs a{padding:9px 14px}
+ .about-card,.section{padding:18px}
+ .about-heading{gap:7px}
+ .about-kicker{font-size:9px}
+ .member-post{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.action,.member-post,.profile-tabs a{transition:none}}
+
+/* AREWAVERSE profile redesign — clear mobile-first hierarchy */
+.profile-card{
+  background:linear-gradient(155deg,#102945 0%,#0A1D33 58%,#08182B 100%);
+  border:1px solid rgba(216,180,107,.48);
+  border-radius:26px;
+  box-shadow:0 24px 60px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.cover{
+  height:188px;
+  background:
+    radial-gradient(circle at 78% 24%,rgba(216,180,107,.23) 0 2px,transparent 3px),
+    radial-gradient(circle at 78% 24%,transparent 0 70px,rgba(216,180,107,.38) 71px 73px,transparent 74px),
+    radial-gradient(circle at 78% 24%,transparent 0 112px,rgba(234,240,248,.17) 113px 114px,transparent 115px),
+    linear-gradient(125deg,#061326 0%,#17436A 52%,#0A1B30 100%);
+}
+.profile-content{padding:0 30px 25px}
+.identity{align-items:flex-end;gap:18px;margin-top:-55px}
+.avatar-wrap{
+  width:116px;height:116px;flex-basis:116px;
+  border:4px solid #102945;
+  box-shadow:0 0 0 2px var(--gold),0 14px 34px rgba(0,0,0,.42);
+}
+.name-area{padding-bottom:7px}
+.profile-kicker{display:inline-block;padding:6px 10px;border-radius:20px;background:rgba(216,180,107,.12);border:1px solid rgba(216,180,107,.24);margin-bottom:8px}
+.name{font-size:clamp(22px,4vw,29px);line-height:1.16}
+.profile-menu-trigger{width:39px;height:39px;background:rgba(216,180,107,.08);border-color:rgba(216,180,107,.55)}
+.username{font-size:14px}
+.bio{margin:17px 0 15px;max-width:700px;line-height:1.75}
+.profile-actions{padding:0 0 18px}
+#shareBtn{min-height:43px;padding:0 22px;border-radius:13px;font-size:13px}
+.profile-stats{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  margin:0;padding:15px 0;border:0;
+}
+.profile-stat{
+  min-width:0;margin:0;padding:15px 16px;
+  border:1px solid rgba(216,180,107,.22);border-radius:15px;
+  background:linear-gradient(145deg,rgba(216,180,107,.09),rgba(7,20,38,.34));
+}
+.profile-stat strong{font-size:23px}
+.profile-stat span{font-size:10px;letter-spacing:1.15px}
+.profile-tabs{gap:9px;padding:18px 0 0}
+.profile-tabs a{
+  border-radius:12px;padding:11px 18px;
+  border:1px solid rgba(216,180,107,.13);
+  background:rgba(7,20,38,.44);
+}
+.profile-tabs a.active{box-shadow:0 5px 16px rgba(216,180,107,.17)}
+.about-card,.section{
+  border:1px solid rgba(216,180,107,.2);
+  border-radius:21px;
+  background:linear-gradient(150deg,rgba(16,39,64,.98),rgba(8,24,42,.98));
+  box-shadow:0 14px 38px rgba(0,0,0,.2);
+}
+.about-card{padding:25px 26px}
+.section{padding:24px 26px}
+.about-heading h2,.section h2{font-size:17px}
+.about-bio{font-size:15px}
+.profile-activity-tabs{padding:0 0 13px}
+.profile-activity-tabs button{border-radius:12px;padding:10px 18px}
+.member-post{background:rgba(5,17,31,.48);border-radius:16px}
+@media(max-width:600px){
+  .container{margin:12px auto 34px;padding:0 12px}
+  .profile-card{border-radius:22px}
+  .cover{height:132px}
+  .profile-content{padding:0 17px 18px}
+  .identity{gap:12px;margin-top:-46px}
+  .avatar-wrap{width:94px;height:94px;flex-basis:94px}
+  .name-area{padding-bottom:3px}
+  .profile-kicker{font-size:8px;letter-spacing:1px;padding:5px 8px;margin-bottom:6px}
+  .name{font-size:19px}
+  .profile-menu-trigger{width:34px;height:34px}
+  .username{font-size:13px}
+  .bio{margin:15px 0 13px;font-size:14px}
+  .profile-actions{padding-bottom:14px}
+  #shareBtn{min-height:41px;padding:0 18px}
+  .profile-stats{gap:9px;padding:13px 0}
+  .profile-stat{padding:13px 12px;border-radius:13px}
+  .profile-stat strong{font-size:20px}
+  .profile-stat span{font-size:9px;letter-spacing:.8px}
+  .profile-tabs{padding-top:14px}
+  .profile-tabs a{padding:10px 16px}
+  .about-card,.section{padding:19px 17px;border-radius:18px}
+  .about-heading{align-items:flex-start}
+  .about-kicker{max-width:48%;text-align:right;line-height:1.5}
+  .about-bio{font-size:14px}
+}
+
+
+/* Profile experience: creator-first hierarchy, inspired by familiar social UX */
+.profile-page{max-width:760px;margin-top:22px}
+.profile-card{border-radius:24px;overflow:visible}
+.profile-card .cover{border-radius:23px 23px 0 0}
+.profile-content{padding:0 28px 20px}
+.profile-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0 0}
+.profile-toolbar .profile-kicker{margin:0}
+.profile-toolbar-actions{display:flex;align-items:center;gap:9px}
+.profile-edit-shortcut{min-height:37px;padding:8px 17px;border-radius:11px;font-size:12px}
+.profile-menu-wrap{position:relative}
+.profile-identity-block{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:12px}
+.profile-identity-block .avatar-wrap{width:112px;height:112px;flex-basis:112px;margin:0 0 13px}
+.profile-identity-block .name{margin:0 0 5px;font-size:clamp(23px,4vw,29px);line-height:1.2}
+.profile-identity-block .username{font-size:14px}
+.profile-identity-block .bio{max-width:520px;margin:12px auto 0;font-size:14px;line-height:1.65}
+.profile-primary-actions{justify-content:center;padding:17px 0 12px}
+.profile-primary-actions #shareBtn{min-width:155px}
+.profile-stats{justify-content:center;margin:0;padding:9px 0 13px;border:0}
+.profile-stat{min-width:150px;margin:0;padding:8px 24px;text-align:center;border:0;border-right:1px solid rgba(234,240,248,.13)}
+.profile-stat:last-child{border-right:0}
+.profile-stat strong{font-size:23px}
+.profile-stat span{font-size:10px;letter-spacing:1px}
+.profile-tabs{justify-content:center;gap:0;padding:11px 0 0;border-top:1px solid rgba(234,240,248,.1)}
+.profile-tabs a{min-width:132px;text-align:center;padding:12px 17px;border-radius:0;background:transparent;border:0;border-bottom:2px solid transparent}
+.profile-tabs a.active{color:var(--gold);background:transparent;border-bottom-color:var(--gold);box-shadow:none}
+.profile-content-panel{margin-top:16px;scroll-margin-top:86px}
+.contributions-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.contributions-heading h2{margin:5px 0 0;color:var(--white);font-size:20px}
+.contribution-total{color:var(--muted);font-size:12px}
+.contribution-total strong{color:var(--gold);font-size:15px}
+.profile-activity-tabs{justify-content:flex-start;border-top:0;padding:0 0 12px;margin:0 0 13px}
+.profile-activity-tabs button{border-radius:10px;padding:9px 17px}
+.profile-activity-tabs button.active{background:rgba(216,180,107,.15);color:var(--gold);border-color:rgba(216,180,107,.45)}
+.profile-post-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.member-post{height:100%;min-width:0}
+.member-post-content{font-size:13px;line-height:1.65}
+@media(max-width:600px){
+ .profile-page{margin:12px auto 34px;padding:0 12px}
+ .profile-card{border-radius:21px}
+ .profile-card .cover{height:118px;border-radius:20px 20px 0 0}
+ .profile-content{padding:0 16px 15px}
+ .profile-toolbar{padding-top:12px}
+ .profile-toolbar .profile-kicker{font-size:9px;letter-spacing:1.1px}
+ .profile-edit-shortcut{min-height:34px;padding:7px 13px;font-size:11px}
+ .profile-identity-block{margin-top:5px}
+ .profile-identity-block .avatar-wrap{width:94px;height:94px;flex-basis:94px;margin-bottom:10px}
+ .profile-identity-block .name{font-size:21px}
+ .profile-identity-block .bio{margin-top:10px;font-size:13px}
+ .profile-primary-actions{padding:13px 0 7px}
+ .profile-primary-actions #shareBtn{min-width:145px}
+ .profile-stats{padding:6px 0 10px}
+ .profile-stat{min-width:130px;padding:6px 20px}
+ .profile-stat strong{font-size:21px}
+ .profile-tabs{padding-top:7px}
+ .profile-tabs a{min-width:50%;padding:11px 8px;font-size:13px}
+ .profile-content-panel{margin-top:13px}
+ .about-card,.section{padding:18px 16px;border-radius:17px}
+ .contributions-heading h2{font-size:18px}
+ .profile-post-list{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.profile-tabs a,.profile-post-list,.member-post{transition:none}}
+
+
+/* Compact profile polish: lighter panels, tighter vertical rhythm */
+.profile-page{max-width:640px;margin-top:14px}
+.profile-card{border-radius:19px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.profile-card .cover{height:88px;border-radius:18px 18px 0 0}
+.profile-content{padding:0 20px 12px}
+.profile-toolbar{padding-top:9px}
+.profile-toolbar .profile-kicker{font-size:9px;letter-spacing:1.1px;padding:5px 8px}
+.profile-identity-block{margin-top:0}
+.profile-identity-block .avatar-wrap{width:78px;height:78px;flex-basis:78px;margin-bottom:8px;border-width:3px}
+.profile-identity-block .name{font-size:20px;margin-bottom:2px}
+.profile-identity-block .username{font-size:12px}
+.profile-identity-block .bio{margin:7px auto 0;font-size:13px;line-height:1.45}
+.profile-primary-actions{padding:10px 0 4px}
+.profile-primary-actions #shareBtn{min-width:130px;min-height:35px;padding:0 16px;font-size:12px;border-radius:10px}
+.profile-stats{padding:5px 0 7px}
+.profile-stat{min-width:0;padding:4px 20px}
+.profile-stat strong{font-size:19px}
+.profile-stat span{margin-top:3px;font-size:9px}
+.profile-tabs{padding-top:6px}
+.profile-tabs a{padding:8px 15px;font-size:12px}
+.profile-content-panel{margin-top:10px}
+.about-card,.section{padding:15px 17px;border-radius:15px;box-shadow:0 7px 20px rgba(0,0,0,.13)}
+.about-heading{margin-bottom:8px}
+.about-heading h2,.section h2{font-size:15px}
+.about-bio{font-size:13px;line-height:1.55}
+.contributions-heading{margin-bottom:8px}
+.contributions-heading h2{font-size:17px}
+.profile-activity-tabs{padding-bottom:8px;margin-bottom:8px}
+.profile-activity-tabs button{padding:7px 13px;font-size:12px}
+.member-post{padding:13px;border-radius:12px}
+.member-post-content{font-size:13px;line-height:1.6}
+#status{margin:12px 0;font-size:11px}
+@media(max-width:600px){
+ .profile-page{max-width:100%;margin:9px auto 25px;padding:0 10px}
+ .profile-card{border-radius:17px}
+ .profile-card .cover{height:72px;border-radius:16px 16px 0 0}
+ .profile-content{padding:0 13px 10px}
+ .profile-toolbar{padding-top:7px}
+ .profile-toolbar .profile-kicker{font-size:8px;letter-spacing:.9px;padding:4px 7px}
+ .profile-edit-shortcut{min-height:30px;padding:5px 10px;font-size:10px}
+ .profile-identity-block .avatar-wrap{width:72px;height:72px;flex-basis:72px;margin-bottom:7px}
+ .profile-identity-block .name{font-size:19px}
+ .profile-identity-block .bio{font-size:12px;margin-top:6px}
+ .profile-primary-actions{padding:8px 0 3px}
+ .profile-primary-actions #shareBtn{min-width:120px;min-height:33px}
+ .profile-stats{padding:4px 0 6px}
+ .profile-stat{padding:3px 14px}
+ .profile-stat strong{font-size:18px}
+ .profile-tabs{padding-top:5px}
+ .profile-tabs a{padding:7px 12px;font-size:12px}
+ .profile-content-panel{margin-top:9px}
+ .about-card,.section{padding:14px;border-radius:14px}
+ .about-heading{margin-bottom:7px}
+ .about-bio{font-size:12px;line-height:1.5}
+ .contributions-heading h2{font-size:16px}
+}
+
+
+
+/* Compact TikTok-inspired profile proportions */
+.profile-page{max-width:560px;margin:8px auto 22px}
+.profile-card{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;overflow:visible}
+.profile-card .cover{display:block!important;height:88px!important;border:0!important;border-radius:0!important;background-position:center!important;background-size:cover!important;position:relative}
+.profile-card .cover.has-cover{background-color:#10243b}
+.cover-manage{display:none;position:absolute;right:10px;top:10px;width:32px;height:32px;border:1px solid rgba(216,180,107,.65);border-radius:50%;background:rgba(7,20,38,.8);color:var(--gold);place-items:center;cursor:pointer}
+.cover.owner .cover-manage{display:grid}
+.cover-manage svg{width:16px;height:16px}
+#coverFileInput{display:none}
+.cover-status{font-size:10px;color:var(--muted);text-align:center;min-height:14px;margin:3px 0 0}
+.profile-identity-block{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;margin:-38px 0 0!important}
+.profile-identity-block .avatar-wrap{width:76px!important;height:76px!important;flex:0 0 76px!important;margin:0 0 8px!important;border:3px solid #10233B!important}
+.profile-identity-block .name,.profile-identity-block .username{grid-column:auto!important;grid-row:auto!important;text-align:center!important}
+.profile-identity-block .name{font-size:20px!important}
+.profile-identity-block .bio{grid-column:auto!important;grid-row:auto!important;text-align:center!important;margin:7px auto 0!important;max-width:520px!important}
+.profile-content{padding:0 14px 8px}
+.profile-toolbar{min-height:34px;padding:0;justify-content:flex-end}
+.profile-identity-block{display:grid;grid-template-columns:1fr 82px;grid-template-rows:auto auto auto;column-gap:12px;align-items:center;text-align:left;margin:8px 0 0}
+.profile-identity-block .avatar-wrap{grid-column:2;grid-row:1/4;width:76px;height:76px;flex-basis:76px;margin:0;justify-self:end;border-width:2px}
+.profile-identity-block .name{grid-column:1;grid-row:1;font-size:20px;margin:0 0 2px;align-self:end}
+.profile-identity-block .username{grid-column:1;grid-row:2;font-size:12px;align-self:start}
+.profile-identity-block .bio{grid-column:1/-1;grid-row:4;text-align:left;max-width:none;margin:10px 0 0;font-size:13px;line-height:1.5}
+.profile-primary-actions{justify-content:flex-start;padding:10px 0 5px}
+.profile-primary-actions #shareBtn{margin:0}
+.profile-stats{justify-content:flex-start;padding:7px 0 9px;margin:0}
+.profile-stat{min-width:0;padding:3px 18px 3px 0;margin-right:18px;border:0;border-right:1px solid rgba(234,240,248,.12);text-align:left}
+.profile-stat:last-child{border:0;margin-right:0}
+.profile-stat strong{font-size:19px}
+.profile-stat span{display:block;font-size:10px;letter-spacing:.3px}
+.profile-tabs{justify-content:space-around;padding:5px 0 0;border-top:1px solid rgba(234,240,248,.13)}
+.profile-tabs a{flex:1;min-width:0;padding:9px 8px;text-align:center}
+.profile-content-panel{margin-top:10px}
+.about-card,.section{padding:13px 14px;border-radius:13px;box-shadow:none}
+.contributions-heading{margin-bottom:7px}
+.contributions-heading h2{font-size:16px}
+.profile-activity-tabs{padding-bottom:7px;margin-bottom:7px}
+.profile-post-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.member-post{border-radius:5px;padding:8px;min-height:100px}
+.member-post-content{font-size:11px;line-height:1.4}
+@media(max-width:600px){
+ .profile-page{max-width:100%;margin:6px auto 20px;padding:0 10px}
+ .profile-content{padding:0 7px 7px}
+ .profile-toolbar{min-height:30px}
+ .profile-identity-block{grid-template-columns:1fr 74px;column-gap:8px;margin-top:7px}
+ .profile-identity-block .avatar-wrap{width:68px;height:68px;flex-basis:68px}
+ .profile-identity-block .name{font-size:19px}
+ .profile-identity-block .username{font-size:12px}
+ .profile-identity-block .bio{font-size:12px;margin-top:8px}
+ .profile-primary-actions{padding:8px 0 3px}
+ .icon-action{width:33px;height:33px;min-width:33px;min-height:33px}
+ .profile-stats{padding:6px 0 8px}
+ .profile-stat{padding:2px 13px 2px 0;margin-right:13px}
+ .profile-stat strong{font-size:18px}
+ .profile-stat span{font-size:9px}
+ .profile-tabs a{padding:8px 5px;font-size:12px}
+ .profile-content-panel{margin-top:8px}
+ .about-card,.section{padding:12px;border-radius:12px}
+ .profile-post-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+ .member-post{padding:6px;min-height:92px}
+}
+
+
+/* Short, compact contribution post tiles */
+#contributionsSection{padding:11px 12px!important}
+#contributionsSection .contributions-heading{margin-bottom:5px}
+#contributionsSection .contributions-heading h2{font-size:15px;margin-top:2px}
+#contributionsSection .profile-activity-tabs{padding-bottom:5px;margin-bottom:6px}
+#contributionsSection .profile-post-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-items:start}
+#contributionsSection .member-post{
+  min-height:0!important;height:auto!important;max-height:126px;overflow:hidden;
+  padding:8px!important;border-radius:8px!important;
+  display:flex;flex-direction:column;gap:4px;
+}
+#contributionsSection .member-post-head{gap:4px;margin:0 0 3px;flex-wrap:nowrap}
+#contributionsSection .member-post-type{font-size:9px;white-space:nowrap}
+#contributionsSection .member-post-time{font-size:9px;white-space:nowrap}
+#contributionsSection .member-post-content{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+  overflow:hidden;font-size:11px!important;line-height:1.35!important;
+}
+#contributionsSection .member-post-media{max-height:58px;margin-top:4px;border-radius:5px;object-fit:cover}
+#contributionsSection .member-post-location,
+#contributionsSection .member-post-audience{font-size:9px;margin-top:3px}
+@media(max-width:600px){
+ #contributionsSection{padding:10px!important}
+ #contributionsSection .profile-post-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #contributionsSection .member-post{max-height:112px;padding:6px!important;border-radius:7px!important}
+ #contributionsSection .member-post-content{font-size:10px!important;line-height:1.3!important;-webkit-line-clamp:3}
+ #contributionsSection .member-post-media{max-height:48px}
+ #contributionsSection .member-post-type,#contributionsSection .member-post-time{font-size:8px}
+}
+
+
+/* Fix post cards stretching vertically: compact tiles should size to content */
+#contributionsSection .profile-post-list{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:start!important;
+  align-content:start!important;
+  grid-auto-rows:max-content!important;
+  gap:6px!important;
+}
+#contributionsSection .member-post{
+  display:block!important;
+  align-self:start!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:7px!important;
+  overflow:hidden!important;
+  border-radius:9px!important;
+}
+#contributionsSection .member-post-head{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  gap:3px 5px!important;
+  margin:0 0 6px!important;
+}
+#contributionsSection .member-post-time,
+#contributionsSection .member-post-type{font-size:9px!important}
+#contributionsSection .member-post-type{margin-left:auto}
+#contributionsSection .member-post-content{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:5!important;
+  overflow:hidden!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
+  font-size:11px!important;
+  line-height:1.4!important;
+}
+#contributionsSection .member-post-media{
+  width:100%!important;
+  height:92px!important;
+  max-height:92px!important;
+  object-fit:cover!important;
+  margin-top:6px!important;
+  border-radius:6px!important;
+}
+#contributionsSection .member-post-location,
+#contributionsSection .member-post-audience{font-size:9px!important;margin-top:5px!important}
+.profile-primary-actions #shareBtn{
+  width:35px!important;height:35px!important;min-width:35px!important;
+  min-height:35px!important;padding:0!important;border-radius:50%!important;
+}
+@media(max-width:600px){
+ #contributionsSection .profile-post-list{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+ #contributionsSection .member-post{padding:6px!important}
+ #contributionsSection .member-post-content{-webkit-line-clamp:4!important;font-size:10px!important}
+ #contributionsSection .member-post-media{height:76px!important;max-height:76px!important}
+}
+
+
+.avatar-wrap{position:relative}
+.avatar-manage{position:absolute;right:-3px;bottom:-3px;width:30px;height:30px;border-radius:50%;border:2px solid #10243b;background:var(--gold);color:#10243b;display:none;place-items:center;cursor:pointer;padding:0;z-index:3}
+.avatar-manage svg{width:15px;height:15px}
+.avatar-remove{display:none;position:absolute;left:-3px;bottom:-3px;width:27px;height:27px;border-radius:50%;border:2px solid #10243b;background:#263c55;color:#fff;place-items:center;cursor:pointer;padding:0;z-index:3}
+.avatar-wrap.owner .avatar-manage{display:grid}
+.avatar-wrap.owner.has-photo .avatar-remove{display:grid}
+.avatar-manage:disabled,.avatar-remove:disabled{opacity:.5;cursor:wait}
+#avatarFileInput{display:none}
+.avatar-status{font-size:11px;color:var(--muted);margin:7px 0 0;min-height:16px;text-align:center}
+
+/* Keep the compact TikTok-style profile header; show contributions as a Facebook-style feed. */
+#contributionsSection .profile-post-list{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  align-items:stretch!important;
+  align-content:start!important;
+  grid-auto-rows:auto!important;
+  gap:10px!important;
+}
+#contributionsSection .member-post{
+  width:100%!important;
+  max-height:none!important;
+  min-height:0!important;
+  height:auto!important;
+  padding:13px!important;
+  border-radius:12px!important;
+  overflow:visible!important;
+}
+#contributionsSection .member-post-content{
+  display:block!important;
+  -webkit-line-clamp:unset!important;
+  overflow:visible!important;
+  font-size:13px!important;
+  line-height:1.55!important;
+}
+#contributionsSection .member-post-media{
+  width:100%!important;
+  height:auto!important;
+  max-height:420px!important;
+  object-fit:contain!important;
+  margin-top:9px!important;
+  border-radius:9px!important;
+}
+#contributionsSection .member-post-head{gap:5px 8px!important;margin-bottom:9px!important}
+#contributionsSection .member-post-time,
+#contributionsSection .member-post-type{font-size:10px!important}
+#contributionsSection .member-post-location,
+#contributionsSection .member-post-audience{font-size:11px!important;margin-top:7px!important}
+@media(max-width:600px){
+  #contributionsSection .profile-post-list{grid-template-columns:minmax(0,1fr)!important;gap:9px!important}
+  #contributionsSection .member-post{padding:11px!important;border-radius:11px!important}
+  #contributionsSection .member-post-content{font-size:13px!important;-webkit-line-clamp:unset!important}
+  #contributionsSection .member-post-media{height:auto!important;max-height:360px!important}
+}
+
+
+
+/* Cover photo: larger, image-forward panel with a balanced mobile crop */
+.profile-card .cover{
+  height:220px!important;
+  min-height:220px!important;
+  background-position:center 42%!important;
+  background-size:cover!important;
+}
+.profile-card .cover.has-cover{
+  background-repeat:no-repeat!important;
+}
+.profile-card .cover-manage{
+  z-index:4;
+  width:38px;
+  height:38px;
+  right:14px;
+  top:14px;
+  border-radius:50%;
+  background:rgba(7,20,38,.82);
+  border:1px solid rgba(216,180,107,.8);
+}
+.profile-card .cover-manage svg{width:18px;height:18px}
+@media(max-width:600px){
+  .profile-card .cover{
+    height:190px!important;
+    min-height:190px!important;
+    background-position:center 42%!important;
+  }
+}
+
+/* Final profile sizing and accessible photo actions */
+.profile-card .cover{height:220px!important;min-height:220px!important}
+@media(max-width:600px){.profile-card .cover{height:190px!important;min-height:190px!important}}
+.profile-menu-trigger{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;border-radius:50%!important}
+.profile-primary-actions #shareBtn{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important}
+.profile-card .cover-manage{width:42px;height:42px;}
+.profile-menu-trigger svg{display:none!important}
+.profile-menu-trigger::before{content:"";display:block;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 -7px 0 currentColor,0 7px 0 currentColor;margin:auto}
+.photo-action-dialog{width:min(92vw,360px);border:1px solid rgba(216,180,107,.35);border-radius:18px;padding:18px;background:#0b1d31;color:#f4f6fa;box-shadow:0 24px 70px #0009}
+.photo-action-dialog::backdrop{background:rgba(0,0,0,.68)}
+.photo-action-dialog h3{margin:0 0 14px;font-size:16px}
+.photo-action-dialog button{width:100%;display:flex;align-items:center;gap:12px;padding:13px 10px;border:0;border-top:1px solid rgba(255,255,255,.09);background:transparent;color:inherit;text-align:left;font-size:14px}
+.photo-action-dialog button:disabled{opacity:.4}
+.photo-action-dialog button[hidden]{display:none!important}
+.photo-action-dialog .photo-cancel{justify-content:center;color:#d8b46b}
+.photo-preview-dialog{width:min(94vw,620px);max-width:620px;border:1px solid rgba(216,180,107,.3);border-radius:16px;padding:12px;background:#08192b}
+.photo-preview-dialog::backdrop{background:rgba(0,0,0,.82)}
+.photo-preview-dialog img{display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:9px}
+.photo-preview-dialog button{display:block;margin:8px 0 0 auto;border:0;background:transparent;color:#d8b46b;padding:8px 12px}
+
+
+/* Social profile actions: compact, mobile-first, and consistent with AREWAVERSE. */
+.profile-social-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.incoming-friend-requests{display:grid;gap:9px;min-width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(7,20,38,.45)}
+.incoming-friend-requests>strong{color:var(--gold);font-size:13px}
+.incoming-friend-request{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
+.incoming-friend-request>span{flex:1;min-width:90px}
+
+.profile-social-actions .action{min-height:36px;padding:8px 13px;border-radius:11px;font-size:12px;white-space:nowrap}
+.profile-social-actions .action.primary{background:var(--gold);color:var(--navy)}
+.profile-social-actions .action:disabled{opacity:.55;cursor:wait}
+.profile-social-actions[hidden]{display:none!important}
+.profile-stat-social{cursor:default}
+@media(max-width:600px){.profile-social-actions{gap:6px}.profile-social-actions .action{min-height:34px;padding:7px 10px;font-size:11px}}
+
+.profile-stat-button{font:inherit;color:inherit;text-align:center;cursor:pointer;background:linear-gradient(145deg,rgba(216,180,107,.09),rgba(7,20,38,.34));transition:border-color .18s ease,background .18s ease}
+.profile-stat-button:hover,.profile-stat-button:focus-visible{border-color:rgba(216,180,107,.65);background:rgba(216,180,107,.13);outline:none}
+.social-list-modal[hidden]{display:none!important}.social-list-modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);display:grid;place-items:center;padding:16px}
+.social-list-panel{width:min(100%,480px);max-height:min(82vh,680px);display:flex;flex-direction:column;background:linear-gradient(150deg,#102945,#08182b);border:1px solid rgba(216,180,107,.45);border-radius:20px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.social-list-heading{display:flex;align-items:center;justify-content:space-between;padding:17px 19px;border-bottom:1px solid rgba(216,180,107,.2)}
+.social-list-heading h2{margin:0;color:var(--gold);font-size:18px}.social-list-heading button{width:35px;height:35px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--white);font-size:23px}
+.social-list-content{overflow:auto;padding:10px 15px 16px}.social-member{display:flex;align-items:center;gap:12px;padding:11px 5px;border-bottom:1px solid rgba(234,240,248,.08)}
+.social-member img,.social-member-avatar{width:43px;height:43px;flex:0 0 43px;border-radius:50%;object-fit:cover;background:#173B63;display:grid;place-items:center;color:var(--gold);font-weight:800}
+.social-member-name{min-width:0;display:flex;flex-direction:column;gap:3px}.social-member-name strong{font-size:14px}.social-member-name small{color:var(--muted);font-size:12px}
+.social-member a{margin-left:auto;color:var(--gold);font-size:12px;font-weight:700}
 </style>
 </head>
 
 <body>
 
-<header class="topbar">
-  <div class="brand">AREWAVERSE</div>
-</header>
 
-<main class="container">
+
+<main class="container profile-page">
 
   <section class="profile-card">
-
-    <div class="cover"></div>
-
+    <div class="cover" id="profileCover"><button class="cover-manage" id="changeCoverBtn" type="button" aria-label="Change cover photo" title="Change cover photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></div><input id="coverFileInput" type="file" accept="image/jpeg,image/png,image/webp"><p class="cover-status" id="coverStatus" role="status" aria-live="polite"></p>
+<dialog class="photo-action-dialog" id="photoActionDialog"><h3 id="photoActionTitle">Profile photo</h3><button type="button" id="photoViewAction">View photo</button><button type="button" id="photoUploadAction">Upload photo</button><button type="button" id="photoRemoveAction">Remove photo</button><button type="button" class="photo-cancel" id="photoCancelAction">Cancel</button></dialog>
+<dialog class="photo-preview-dialog" id="photoPreviewDialog"><img id="photoPreviewImage" alt="Photo preview"><button type="button" id="photoPreviewClose">Close</button></dialog>
     <div class="profile-content">
-
-      <div class="identity">
-        <div class="avatar-wrap"><img class="avatar" id="avatar" alt="Profile photo"><span class="avatar-fallback" id="avatarFallback">A</span></div>
-
-        <div class="name-area">
-          <div class="profile-kicker">AREWAVERSE MEMBER</div>
-          <div class="profile-edit-row">
-            <div class="name" id="displayName">Loading...</div>
-            <div class="profile-menu-wrap">
-              <button class="profile-menu-trigger" id="profileMenuTrigger" type="button" aria-label="Profile editing options" aria-expanded="false">···</button>
-              <div class="profile-menu" id="profileMenu" hidden>
-                <button type="button" data-edit-field="display_name">Edit Display Name</button>
-                <button type="button" data-edit-field="username">Edit Username</button>
-                <button type="button" data-edit-field="bio">Edit Bio</button>
-              </div>
+      <div class="profile-toolbar">
+        
+        <div class="profile-toolbar-actions">
+          
+          <div class="profile-menu-wrap">
+            <button class="profile-menu-trigger" id="profileMenuTrigger" type="button" aria-label="Edit profile" title="Edit profile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
+            <div class="profile-menu" id="profileMenu" hidden>
+              <button type="button" data-edit-field="display_name">Edit Display Name</button>
+              <button type="button" data-edit-field="username">Edit Username</button>
+              <button type="button" data-edit-field="bio">Edit Bio</button>
             </div>
           </div>
-          <div class="profile-edit-row">
-            <div class="username" id="username">@member</div>
-          </div>
         </div>
       </div>
 
-      <div class="profile-edit-row bio-edit-row">
-        <div style="flex:1;min-width:0">
-          <p class="bio" id="bio">Loading profile information...</p>
-        </div>
+      <div class="profile-identity-block">
+        <div class="avatar-wrap" id="avatarWrap"><img class="avatar" id="avatar" alt="Profile photo"><span class="avatar-fallback" id="avatarFallback">A</span><button class="avatar-manage" id="changeAvatarBtn" type="button" aria-label="Change profile photo" title="Change profile photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button class="avatar-remove" id="removeAvatarBtn" type="button" aria-label="Remove profile photo" title="Remove profile photo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></button></div><input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp"><p class="avatar-status" id="avatarStatus" role="status" aria-live="polite"></p>
+        <h1 class="name" id="displayName">Loading...</h1>
+        <div class="username" id="username">@member</div>
+        <p class="bio" id="bio">Loading profile information...</p>
       </div>
 
-      <div class="profile-actions">
-        <button class="action" id="shareBtn">Share Profile</button>
+      <div class="profile-actions profile-primary-actions">
+        <button class="action primary icon-action" id="shareBtn" type="button" aria-label="Share profile" title="Share profile"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg></button>
+        <div id="socialActions" class="profile-social-actions" hidden aria-label="Member actions"></div>
       </div>
 
       <div class="profile-stats" aria-label="Profile statistics">
-        <div class="profile-stat"><strong id="contributionCount">—</strong><span>CONTRIBUTIONS</span></div>
-        <div class="profile-stat"><strong>AREWA</strong><span>COMMUNITY</span></div>
+        <div class="profile-stat">
+          <strong id="contributionCount">—</strong>
+          <span>CONTRIBUTIONS</span>
+        </div>
+        <button class="profile-stat profile-stat-social profile-stat-button" id="openFollowers" type="button" aria-label="View followers">
+          <strong id="followersCount">—</strong>
+          <span>FOLLOWERS</span>
+        </button>
+        <button class="profile-stat profile-stat-social profile-stat-button" id="openFollowing" type="button" aria-label="View following">
+          <strong id="followingCount">—</strong>
+          <span>FOLLOWING</span>
+        </button>
       </div>
 
       <nav class="profile-tabs" aria-label="Profile sections">
-        <a class="active" href="#aboutSection">About</a>
+        <a class="active" href="#aboutSection" aria-current="location">About</a>
         <a href="#contributionsSection">Contributions</a>
       </nav>
-
     </div>
   </section>
 
-  <section class="about-card" id="aboutSection">
+  <section class="about-card profile-content-panel" id="aboutSection">
     <div class="about-heading">
       <h2>About</h2>
-      <span class="about-kicker">Your story in AREWAVERSE</span>
+      
     </div>
     <p class="about-bio about-empty" id="about">Your profile information will appear here.</p>
   </section>
 
-  <section class="section">
-    <h2>Contributions</h2>
-    <div id="profilePosts" class="profile-post-list">
-      <p class="empty">Loading your contributions...</p>
+  <section class="section profile-content-panel" id="contributionsSection">
+    <div class="contributions-heading">
+      <div>
+        <span class="about-kicker">MEMBER ACTIVITY</span>
+        <h2>Contributions</h2>
+      </div>
+      <span class="contribution-total"><strong id="contributionCountLabel">—</strong> total</span>
     </div>
+    <nav class="profile-tabs profile-activity-tabs" id="profileActivityTabs" aria-label="Posts and reposts">
+      <button type="button" class="active" data-profile-tab="posts" aria-pressed="true">Posts</button>
+      <button type="button" data-profile-tab="reposts" aria-pressed="false">Reposts</button>
+    </nav>
+    <div id="profilePosts" class="profile-post-list"><p class="empty">Loading your posts...</p></div>
+    <div id="profileReposts" class="profile-post-list" hidden><p class="empty">Loading your reposts...</p></div>
   </section>
 
   <div id="status">Connecting to AREWAVERSE...</div>
 
 </main>
+
+<div class="social-list-modal" id="socialListModal" hidden>
+  <section class="social-list-panel" role="dialog" aria-modal="true" aria-labelledby="socialListTitle">
+    <div class="social-list-heading"><h2 id="socialListTitle">Followers</h2><button type="button" id="closeSocialList" aria-label="Close">×</button></div>
+    <div id="socialListContent" class="social-list-content"><p class="empty">Loading members…</p></div>
+  </section>
+</div>
 
 <div class="edit-modal" id="editProfileModal" hidden>
   <section class="edit-panel" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
@@ -373,8 +947,8 @@ a { color:inherit; text-decoration:none; }
       </div>
       <div class="edit-field" id="usernameField">
         <label for="editUsername">Username</label>
-        <input id="editUsername" name="username" type="text" minlength="3" maxlength="30" autocapitalize="none" autocomplete="username" required>
-        <span class="field-hint" id="usernameLimitHint">3–30 characters: lowercase letters, numbers and underscores. Change allowed once every 30 days.</span>
+        <input id="editUsername" name="username" type="text" minlength="3" maxlength="20" autocapitalize="none" autocomplete="username" required>
+        <span class="field-hint" id="usernameLimitHint">3–20 characters: letters, numbers and underscores. Change allowed once every 30 days.</span>
       </div>
       <div class="edit-field" id="bioField">
         <label for="editBio">Bio</label>
@@ -393,11 +967,14 @@ a { color:inherit; text-decoration:none; }
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-const SUPABASE_URL =
-  'https://mchsdzxfwvblpqqqarvz.supabase.co';
-
-const SUPABASE_KEY =
-  'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
+// Keep profile auth and data on the same isolated project as the DEV preview.
+const IS_DEV_PREVIEW = window.location.hostname.startsWith('deploy-preview-');
+const SUPABASE_URL = IS_DEV_PREVIEW
+  ? 'https://yiwtgqxyudfdtlsmwgcr.supabase.co'
+  : 'https://mchsdzxfwvblpqqqarvz.supabase.co';
+const SUPABASE_KEY = IS_DEV_PREVIEW
+  ? 'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe'
+  : 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
 
 const supabase = createClient(
   SUPABASE_URL,
@@ -406,6 +983,7 @@ const supabase = createClient(
 
 let currentProfile = null;
 let currentUserId = null;
+let isRegisteredMember = false;
 let activeEditField = null;
 let editHistoryOpen = false;
 
@@ -413,6 +991,242 @@ const editModal = document.getElementById('editProfileModal');
 const editForm = document.getElementById('editProfileForm');
 const editStatus = document.getElementById('editProfileStatus');
 const saveProfileBtn = document.getElementById('saveProfileBtn');
+const avatarWrap = document.getElementById('avatarWrap');
+const profileCover = document.getElementById('profileCover');
+const coverFileInput = document.getElementById('coverFileInput');
+const coverStatus = document.getElementById('coverStatus');
+const changeCoverBtn = document.getElementById('changeCoverBtn');
+const avatarFileInput = document.getElementById('avatarFileInput');
+const avatarStatus = document.getElementById('avatarStatus');
+const changeAvatarBtn = document.getElementById('changeAvatarBtn');
+const removeAvatarBtn = document.getElementById('removeAvatarBtn');
+const photoActionDialog = document.getElementById('photoActionDialog');
+const photoPreviewDialog = document.getElementById('photoPreviewDialog');
+const photoPreviewImage = document.getElementById('photoPreviewImage');
+let activePhotoKind = 'avatar';
+function openPhotoActions(kind) {
+  activePhotoKind = kind;
+  const own = Boolean(currentProfile && currentUserId === currentProfile.id);
+  const url = kind === 'avatar' ? currentProfile?.avatar_url : currentProfile?.cover_url;
+  document.getElementById('photoActionTitle').textContent = kind === 'avatar' ? 'Profile photo' : 'Cover photo';
+  document.getElementById('photoViewAction').hidden = !url;
+  const uploadAction = document.getElementById('photoUploadAction');
+  const removeAction = document.getElementById('photoRemoveAction');
+  uploadAction.hidden = !own;
+  removeAction.hidden = !own || !url;
+  uploadAction.style.display = own ? 'flex' : 'none';
+  removeAction.style.display = own && Boolean(url) ? 'flex' : 'none';
+  photoActionDialog.showModal();
+}
+document.getElementById('photoCancelAction').addEventListener('click',()=>photoActionDialog.close());
+document.getElementById('photoViewAction').addEventListener('click',()=>{
+  const url = activePhotoKind === 'avatar' ? currentProfile?.avatar_url : currentProfile?.cover_url;
+  if (!url) return;
+  photoActionDialog.close(); photoPreviewImage.src=url; photoPreviewDialog.showModal();
+});
+document.getElementById('photoUploadAction').addEventListener('click',()=>{
+  const ownsProfile = Boolean(currentProfile && currentUserId && currentUserId === currentProfile.id && isRegisteredMember);
+  if (!ownsProfile) { photoActionDialog.close(); return; }
+  photoActionDialog.close();
+  (activePhotoKind === 'avatar' ? avatarFileInput : coverFileInput).click();
+});
+document.getElementById('photoRemoveAction').addEventListener('click',()=>{
+  const ownsProfile = Boolean(currentProfile && currentUserId && currentUserId === currentProfile.id && isRegisteredMember);
+  if (!ownsProfile) { photoActionDialog.close(); return; }
+  photoActionDialog.close();
+  if (activePhotoKind === 'avatar') removeAvatarBtn.click();
+  else removeCoverPhoto();
+});
+document.getElementById('photoPreviewClose').addEventListener('click',()=>{photoPreviewDialog.close();photoPreviewImage.removeAttribute('src');});
+avatarWrap.addEventListener('click',event=>{
+  if (event.target.closest('button')) return;
+  openPhotoActions('avatar');
+});
+profileCover.addEventListener('click',event=>{
+  if (event.target.closest('button')) return;
+  openPhotoActions('cover');
+});
+changeAvatarBtn.addEventListener('click',()=>openPhotoActions('avatar'));
+changeCoverBtn.addEventListener('click',()=>openPhotoActions('cover'));
+
+
+
+
+const socialListModal=document.getElementById('socialListModal');
+const socialListTitle=document.getElementById('socialListTitle');
+const socialListContent=document.getElementById('socialListContent');
+const socialEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+async function openSocialList(kind){
+  if(!currentProfile)return;
+  socialListTitle.textContent=kind==='followers'?'Followers':'Following';
+  socialListContent.innerHTML='<p class="empty">Loading members…</p>';
+  socialListModal.hidden=false;document.body.style.overflow='hidden';
+  const column=kind==='followers'?'follower_id':'following_id';
+  const targetColumn=kind==='followers'?'following_id':'follower_id';
+  const {data:rows,error}=await supabase.from('follows').select('follower_id,following_id,created_at').eq(targetColumn,currentProfile.id).order('created_at',{ascending:false}).limit(300);
+  if(error){socialListContent.innerHTML='<p class="empty">Could not load this list. Please try again.</p>';console.error('Social list load failed:',error);return;}
+  const ids=[...new Set((rows||[]).map(row=>row[column]).filter(Boolean))];
+  if(!ids.length){socialListContent.innerHTML='<p class="empty">No '+kind+' yet.</p>';return;}
+  const {data:members,error:memberError}=await supabase.from('public_profiles').select('id,username,display_name,avatar_url').in('id',ids);
+  if(memberError){socialListContent.innerHTML='<p class="empty">Member details could not load.</p>';return;}
+  const ordered=ids.map(id=>(members||[]).find(member=>member.id===id)).filter(Boolean);
+  socialListContent.innerHTML=ordered.map(member=>{
+    const label=member.display_name||member.username||'AREWAVERSE member';
+    const avatar=member.avatar_url?'<img src="'+socialEscape(member.avatar_url)+'" alt="">':'<span class="social-member-avatar">'+socialEscape(label.trim().charAt(0).toUpperCase()||'A')+'</span>';
+    return '<div class="social-member">'+avatar+'<span class="social-member-name"><strong>'+socialEscape(label)+'</strong><small>@'+socialEscape(member.username||'member')+'</small></span><a href="profile.html?user_id='+encodeURIComponent(member.id)+'">View profile</a></div>';
+  }).join('');
+}
+document.getElementById('openFollowers').addEventListener('click',()=>openSocialList('followers'));
+document.getElementById('openFollowing').addEventListener('click',()=>openSocialList('following'));
+document.getElementById('closeSocialList').addEventListener('click',()=>{socialListModal.hidden=true;document.body.style.overflow='';});
+socialListModal.addEventListener('click',event=>{if(event.target===socialListModal){socialListModal.hidden=true;document.body.style.overflow='';}});
+
+async function loadSocialProfile(targetId, isOwnProfile) {
+  const actions = document.getElementById('socialActions');
+  const followersEl = document.getElementById('followersCount');
+  const followingEl = document.getElementById('followingCount');
+  const { data: counts, error: countError } = await supabase.rpc('get_profile_follow_counts', { p_profile_id: targetId });
+  if (countError) {
+    console.warn('Profile follow counts could not load:', countError);
+    followersEl.textContent = '—';
+    followingEl.textContent = '—';
+  } else {
+    const row = Array.isArray(counts) ? counts[0] : counts;
+    followersEl.textContent = String(row?.followers_count ?? 0);
+    followingEl.textContent = String(row?.following_count ?? 0);
+  }
+  if (isOwnProfile) {
+    actions.hidden = false;
+    if (!currentUserId || !isRegisteredMember) { actions.hidden = true; return; }
+    const { data: incoming, error: incomingError } = await supabase
+      .from('friend_requests')
+      .select('id,requester_id,profiles!friend_requests_requester_id_fkey(username,display_name,avatar_url)')
+      .eq('recipient_id', currentUserId).eq('status', 'pending')
+      .order('created_at', { ascending: false });
+    if (incomingError) {
+      console.warn('Incoming friend requests could not load:', incomingError);
+      actions.innerHTML = '<span class="action" aria-live="polite">Friend requests unavailable</span>';
+      return;
+    }
+    actions.innerHTML = incoming?.length
+      ? '<div class="incoming-friend-requests"><strong>Friend requests (' + incoming.length + ')</strong>' +
+        incoming.map(item => '<div class="incoming-friend-request"><span>' +
+          escapeProfileText(item.profiles?.display_name || ('@' + (item.profiles?.username || 'member'))) +
+          '</span><button class="action primary" type="button" data-social-action="accept-own-request" data-request-id="' + item.id + '">Accept</button>' +
+          '<button class="action" type="button" data-social-action="decline-own-request" data-request-id="' + item.id + '">Decline</button></div>').join('') +
+        '</div>'
+      : '';
+    return;
+  }
+  actions.hidden = false;
+  const canInteract = Boolean(currentUserId && isRegisteredMember);
+  let isFollowing = false;
+  let request = null;
+
+  if (canInteract) {
+    const { data: targetAuth, error: targetAuthError } = await supabase
+      .from('profiles').select('id,visibility').eq('id', targetId).maybeSingle();
+    if (targetAuthError) console.warn('Profile visibility could not be checked:', targetAuthError);
+    if (!targetAuth || targetAuth.visibility !== 'public') {
+      actions.innerHTML = '<button class="action" type="button" disabled>Private Profile</button>';
+      return;
+    }
+    const [followResult, requestResult] = await Promise.all([
+      supabase.from('follows').select('follower_id')
+        .eq('follower_id', currentUserId).eq('following_id', targetId).maybeSingle(),
+      supabase.from('friend_requests')
+        .select('id,requester_id,recipient_id,status')
+        .or('and(requester_id.eq.' + currentUserId + ',recipient_id.eq.' + targetId + '),and(requester_id.eq.' + targetId + ',recipient_id.eq.' + currentUserId + ')')
+        .in('status', ['pending','accepted'])
+        .maybeSingle()
+    ]);
+    if (followResult.error) console.warn('Follow relationship could not load:', followResult.error);
+    if (requestResult.error) console.warn('Friend request could not load:', requestResult.error);
+    isFollowing = Boolean(followResult.data);
+    request = requestResult.data || null;
+  }
+
+  const followLabel = isFollowing ? 'Following' : 'Follow';
+  let friendMarkup = '<button class="action" type="button" data-social-action="add-friend">Add Friend</button>';
+  if (request?.status === 'accepted') {
+    friendMarkup = '<button class="action" type="button" disabled aria-label="You are friends">Friends</button>';
+  } else if (request?.status === 'pending' && request.requester_id === currentUserId) {
+    friendMarkup = '<button class="action" type="button" data-social-action="cancel-request">Request Sent</button>';
+  } else if (request?.status === 'pending' && request.recipient_id === currentUserId) {
+    friendMarkup = '<button class="action primary" type="button" data-social-action="accept-request">Accept</button><button class="action" type="button" data-social-action="decline-request">Decline</button>';
+  }
+  actions.innerHTML =
+    '<button class="action ' + (isFollowing ? '' : 'primary') + '" type="button" data-social-action="' + (isFollowing ? 'unfollow' : 'follow') + '">' + followLabel + '</button>' +
+    friendMarkup +
+    '<button class="action" type="button" data-social-action="message">Message</button>';
+}
+
+document.getElementById('socialActions').addEventListener('click', async event => {
+  const button = event.target.closest('[data-social-action]');
+  if (!button) return;
+  if (!isRegisteredMember || !currentUserId) {
+    window.location.href = 'login.html';
+    return;
+  }
+  if (!currentProfile) return;
+  const action = button.dataset.socialAction;
+  button.disabled = true;
+  try {
+    if (action === 'accept-own-request' || action === 'decline-own-request') {
+      if (currentProfile.id !== currentUserId || !button.dataset.requestId) throw new Error('This request is unavailable.');
+      const { error } = await supabase.from('friend_requests')
+        .update({ status: action === 'accept-own-request' ? 'accepted' : 'declined' })
+        .eq('id', button.dataset.requestId).eq('recipient_id', currentUserId).eq('status', 'pending');
+      if (error) throw error;
+    } else if (currentProfile.id === currentUserId) {
+      return;
+    } else if (action === 'follow') {
+      const { error } = await supabase.from('follows').insert({
+        follower_id: currentUserId, following_id: currentProfile.id
+      });
+      if (error && error.code !== '23505') throw error;
+    } else if (action === 'unfollow') {
+      const { error } = await supabase.from('follows').delete()
+        .eq('follower_id', currentUserId).eq('following_id', currentProfile.id);
+      if (error) throw error;
+    } else if (action === 'add-friend') {
+      const { error } = await supabase.from('friend_requests').insert({
+        requester_id: currentUserId, recipient_id: currentProfile.id, status: 'pending'
+      });
+      if (error && error.code !== '23505') throw error;
+    } else if (action === 'cancel-request' || action === 'decline-request' || action === 'accept-request') {
+      const isIncoming = action !== 'cancel-request';
+      const query = supabase.from('friend_requests').select('id')
+        .eq('status', 'pending')
+        .eq('requester_id', isIncoming ? currentProfile.id : currentUserId)
+        .eq('recipient_id', isIncoming ? currentUserId : currentProfile.id);
+      const { data: pending, error: lookupError } = await query.maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!pending?.id) throw new Error('This friend request is no longer available.');
+      if (action === 'cancel-request') {
+        const { error } = await supabase.from('friend_requests').delete().eq('id', pending.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('friend_requests')
+          .update({ status: action === 'accept-request' ? 'accepted' : 'declined' })
+          .eq('id', pending.id);
+        if (error) throw error;
+      }
+    } else if (action === 'message') {
+      const { data: conversationId, error } = await supabase.rpc('start_direct_conversation', {
+        p_other_user_id: currentProfile.id
+      });
+      if (error) throw error;
+      window.location.href = 'chat.html?conversation_id=' + encodeURIComponent(conversationId);
+      return;
+    }
+    await loadSocialProfile(currentProfile.id, false);
+  } catch (error) {
+    console.error('Profile social action failed:', error);
+    alert(error.message || 'Could not complete this action. Please try again.');
+    button.disabled = false;
+  }
+});
 
 function formatNextChange(timestamp, days) {
   if (!timestamp) return '';
@@ -462,7 +1276,7 @@ function openEditProfile(field) {
   document.getElementById('usernameLimitHint').textContent =
     usernameNext > now
       ? 'You can change your username again after ' + formatNextChange(currentProfile.username_changed_at, 30) + '.'
-      : '3–30 characters: lowercase letters, numbers and underscores. You can change this once every 30 days.';
+      : '3–20 characters: letters, numbers and underscores. You can change this once every 30 days.';
 
   editStatus.textContent = '';
   editModal.hidden = false;
@@ -511,8 +1325,8 @@ async function saveProfileChanges(event) {
   }
 
   if (activeEditField === 'username' && !usernameInput.disabled && rawUsername !== (currentProfile.username || '')) {
-    if (!/^[a-z0-9](?:[a-z0-9_]{1,28}[a-z0-9])$/.test(newUsername)) {
-      editStatus.textContent = 'Username must be 3–30 characters, use lowercase letters, numbers or underscores, and start/end with a letter or number.';
+    if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) {
+      editStatus.textContent = 'Username must be 3–20 characters and use only lowercase letters, numbers or underscores.';
       return;
     }
     updates.username = newUsername;
@@ -538,7 +1352,7 @@ async function saveProfileChanges(event) {
       .from('profiles')
       .update(updates)
       .eq('id', currentUserId)
-      .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at')
+      .select('id, username, display_name, bio, avatar_url, cover_url, display_name_changed_at, username_changed_at')
       .single();
 
     if (error) {
@@ -555,7 +1369,7 @@ async function saveProfileChanges(event) {
     }
 
     currentProfile = data;
-    document.getElementById('displayName').textContent = data.display_name || 'AREWAVERSE Member';
+    document.getElementById('displayName').textContent = data.display_name || 'Member';
     document.getElementById('username').textContent = '@' + (data.username || 'member');
     document.title = (data.display_name || 'AREWAVERSE Member') + ' | AREWAVERSE';
     document.getElementById('bio').textContent = data.bio || 'No bio added yet.';
@@ -575,6 +1389,7 @@ async function saveProfileChanges(event) {
 
 const profileMenu = document.getElementById('profileMenu');
 const profileMenuTrigger = document.getElementById('profileMenuTrigger');
+
 profileMenuTrigger.addEventListener('click', () => {
   profileMenu.hidden = !profileMenu.hidden;
   profileMenuTrigger.setAttribute('aria-expanded', String(!profileMenu.hidden));
@@ -601,34 +1416,198 @@ document.addEventListener('keydown', event => {
 });
 editForm.addEventListener('submit', saveProfileChanges);
 
+
+function getOwnedAvatarPath(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const marker = '/storage/v1/object/public/profile-avatars/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return null;
+    const path = decodeURIComponent(parsed.pathname.slice(index + marker.length));
+    return path.startsWith(currentUserId + '/') ? path : null;
+  } catch { return null; }
+}
+
+function setAvatarDisplay(url) {
+  const avatar = document.getElementById('avatar');
+  const fallback = document.getElementById('avatarFallback');
+  avatarWrap.classList.toggle('has-photo', Boolean(url));
+  if (!url) {
+    avatar.removeAttribute('src');
+    avatar.style.display = 'none';
+    fallback.style.display = 'grid';
+    return;
+  }
+  avatar.onload = () => { avatar.style.display = 'block'; fallback.style.display = 'none'; };
+  avatar.onerror = () => { avatar.style.display = 'none'; fallback.style.display = 'grid'; };
+  avatar.src = url;
+}
+
+function setAvatarBusy(busy, message = '') {
+  changeAvatarBtn.disabled = busy;
+  removeAvatarBtn.disabled = busy;
+  avatarStatus.textContent = message;
+}
+
+avatarFileInput.addEventListener('change', async () => {
+  const file = avatarFileInput.files?.[0];
+  avatarFileInput.value = '';
+  if (!file || !currentProfile || currentUserId !== currentProfile.id) return;
+  const allowed = ['image/jpeg','image/png','image/webp'];
+  if (!allowed.includes(file.type)) { setAvatarBusy(false, 'Choose a JPG, PNG or WebP image.'); return; }
+  if (file.size > 5 * 1024 * 1024) { setAvatarBusy(false, 'Image must be 5 MB or smaller.'); return; }
+  setAvatarBusy(true, 'Uploading profile photo…');
+  try {
+    const oldPath = getOwnedAvatarPath(currentProfile.avatar_url);
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = currentUserId + '/' + Date.now() + '.' + extension;
+    const { error: uploadError } = await supabase.storage.from('profile-avatars').upload(path, file, {contentType:file.type, upsert:false, cacheControl:'3600'});
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('profile-avatars').getPublicUrl(path);
+    const { error: updateError } = await supabase.from('profiles').update({avatar_url:data.publicUrl}).eq('id',currentUserId);
+    if (updateError) {
+      await supabase.storage.from('profile-avatars').remove([path]);
+      throw updateError;
+    }
+    currentProfile.avatar_url = data.publicUrl;
+    setAvatarDisplay(data.publicUrl);
+    if (oldPath) await supabase.storage.from('profile-avatars').remove([oldPath]);
+    setAvatarBusy(false, 'Profile photo updated.');
+  } catch (error) {
+    console.error('Profile photo upload failed:', error);
+    setAvatarBusy(false, error.message || 'Could not update profile photo.');
+  }
+});
+
+removeAvatarBtn.addEventListener('click', async () => {
+  if (!currentProfile?.avatar_url || currentUserId !== currentProfile.id) return;
+  if (!window.confirm('Remove your profile photo?')) return;
+  setAvatarBusy(true, 'Removing profile photo…');
+  try {
+    const oldPath = getOwnedAvatarPath(currentProfile.avatar_url);
+    const { error } = await supabase.from('profiles').update({avatar_url:null}).eq('id',currentUserId);
+    if (error) throw error;
+    currentProfile.avatar_url = null;
+    setAvatarDisplay(null);
+    if (oldPath) await supabase.storage.from('profile-avatars').remove([oldPath]);
+    setAvatarBusy(false, 'Profile photo removed.');
+  } catch (error) {
+    console.error('Profile photo removal failed:', error);
+    setAvatarBusy(false, error.message || 'Could not remove profile photo.');
+  }
+});
+
+
+function getOwnedCoverPath(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const marker = '/storage/v1/object/public/profile-covers/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return null;
+    const path = decodeURIComponent(parsed.pathname.slice(index + marker.length));
+    return path.startsWith(currentUserId + '/') ? path : null;
+  } catch { return null; }
+}
+
+
+async function removeCoverPhoto() {
+  if (!currentProfile?.cover_url || currentUserId !== currentProfile.id) return;
+  if (!window.confirm('Remove your cover photo?')) return;
+  changeCoverBtn.disabled = true;
+  coverStatus.textContent = 'Removing cover photo…';
+  try {
+    const oldPath = getOwnedCoverPath(currentProfile.cover_url);
+    const { error } = await supabase.from('profiles').update({cover_url:null}).eq('id',currentUserId);
+    if (error) throw error;
+    currentProfile.cover_url = null;
+    profileCover.style.backgroundImage = '';
+    profileCover.classList.remove('has-cover');
+    if (oldPath) await supabase.storage.from('profile-covers').remove([oldPath]);
+    coverStatus.textContent = 'Cover photo removed.';
+  } catch (error) {
+    console.error('Cover photo removal failed:',error);
+    coverStatus.textContent = error.message || 'Could not remove cover photo.';
+  } finally { changeCoverBtn.disabled = false; }
+}
+
+coverFileInput.addEventListener('change', async () => {
+  const file = coverFileInput.files?.[0];
+  coverFileInput.value = '';
+  if (!file || !currentProfile || currentUserId !== currentProfile.id) return;
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { coverStatus.textContent = 'Choose JPG, PNG or WebP.'; return; }
+  if (file.size > 5 * 1024 * 1024) { coverStatus.textContent = 'Image must be 5 MB or smaller.'; return; }
+  changeCoverBtn.disabled = true;
+  coverStatus.textContent = 'Uploading cover photo…';
+  try {
+    const oldPath = getOwnedCoverPath(currentProfile.cover_url);
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = currentUserId + '/' + Date.now() + '.' + ext;
+    const { error: uploadError } = await supabase.storage.from('profile-covers').upload(path, file, {contentType:file.type,upsert:false,cacheControl:'3600'});
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('profile-covers').getPublicUrl(path);
+    const { error: updateError } = await supabase.from('profiles').update({cover_url:data.publicUrl}).eq('id',currentUserId);
+    if (updateError) { await supabase.storage.from('profile-covers').remove([path]); throw updateError; }
+    currentProfile.cover_url = data.publicUrl;
+    profileCover.style.backgroundImage = 'url("' + data.publicUrl.replace(/["\\\\]/g, '') + '")';
+    profileCover.classList.add('has-cover');
+    if (oldPath) await supabase.storage.from('profile-covers').remove([oldPath]);
+    coverStatus.textContent = 'Cover photo updated.';
+  } catch (error) {
+    console.error('Cover photo upload failed:', error);
+    coverStatus.textContent = error.message || 'Could not update cover photo.';
+  } finally { changeCoverBtn.disabled = false; }
+});
+
 async function loadProfile() {
   const status = document.getElementById('status');
+  const requestedProfileId = new URLSearchParams(window.location.search).get('user_id');
 
   try {
     status.textContent = 'Checking your AREWAVERSE session...';
-    const { data: { user }, error: authError } =
-      await supabase.auth.getUser();
+    const { data: { session }, error: authError } =
+      await supabase.auth.getSession();
+    const user = session?.user || null;
+    if (authError) throw authError;
 
-  if (authError || !user) {
-    window.location.href = 'login.html';
-    return;
-  }
+    // A public member profile can be opened by a visitor; the signed-in
+    // account is still used only to determine ownership and permitted actions.
+    if (!user && !requestedProfileId) {
+      window.location.href = 'login.html';
+      return;
+    }
 
-  status.textContent = 'Loading your profile information...';
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('id, username, display_name, bio, avatar_url, display_name_changed_at, username_changed_at')
-    .eq('id', user.id)
-    .single();
+    status.textContent = 'Loading member profile information...';
+    let profileQuery = supabase
+      .from('profiles')
+      .select('id, username, display_name, bio, avatar_url, cover_url, display_name_changed_at, username_changed_at');
+    profileQuery = profileQuery.eq('id', requestedProfileId || user.id);
+    const { data: profile, error } = await profileQuery.single();
 
   if (error || !profile) {
-    status.textContent =
-      'We could not load your profile. Please try again.';
+    console.error('Profile record lookup failed:', error);
+    status.textContent = 'We could not load your profile: ' + (error?.message || 'No profile record found for this account.');
     return;
   }
 
   currentProfile = profile;
-  currentUserId = user.id;
+  currentUserId = user?.id || null;
+  isRegisteredMember = Boolean(user && !user.is_anonymous);
+  const isOwnProfile = Boolean(currentUserId && currentUserId === profile.id);
+  avatarWrap.classList.toggle('owner', isOwnProfile);
+  profileCover.classList.toggle('owner', isOwnProfile);
+  if (profile.cover_url) {
+    profileCover.style.backgroundImage = 'url("' + profile.cover_url.replace(/["\\\\]/g, '') + '")';
+    profileCover.classList.add('has-cover');
+  } else {
+    profileCover.style.backgroundImage = '';
+    profileCover.classList.remove('has-cover');
+  }
+  document.getElementById('profileMenuTrigger').hidden = !isOwnProfile;
+   
+  document.getElementById('profileMenu').hidden = true;
+  document.getElementById('editProfileModal').hidden = true;
 
   const name =
     profile.display_name || 'AREWAVERSE Member';
@@ -658,6 +1637,7 @@ async function loadProfile() {
     avatarFallback.style.display = 'grid';
   };
 
+  avatarWrap.classList.toggle('has-photo', Boolean(profile.avatar_url));
   if (profile.avatar_url) {
     avatar.onload = () => {
       avatar.style.display = 'block';
@@ -669,38 +1649,23 @@ async function loadProfile() {
     showAvatarFallback();
   }
 
-  status.textContent = 'Profile loaded successfully.';
+  await loadSocialProfile(profile.id, isOwnProfile);
+
+  status.textContent = isOwnProfile ? 'Profile loaded successfully.' : 'Member profile loaded successfully.';
 
   const escapeProfileText = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
   const postsBox = document.getElementById('profilePosts');
-  postsBox.innerHTML = '<p class="empty">Loading your contributions...</p>';
-  const {data:allMyPosts,error:postsError} = await supabase
-    .from('posts')
-    .select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
-    .eq('author_id',profile.id)
-    .order('created_at',{ascending:false})
-    .limit(100);
-
-  const myPosts = (allMyPosts || []).filter(post =>
-    post.status === 'published' && !post.deleted_at
-  );
-
-  if(postsError){
-    console.error('Profile contributions failed:',postsError);
-    postsBox.innerHTML = '<p class="empty">Contributions could not load: '+escapeProfileText(postsError.message || 'Database request failed')+'</p>';
-    return;
-  }
-
-  document.getElementById('contributionCount').textContent = String(myPosts.length);
-  if(!myPosts || myPosts.length===0){
-    postsBox.innerHTML = '<p class="empty">Your published contributions will appear here.</p>';
-    return;
-  }
-
-  const formatProfileTime = value => {
-    const date = new Date(value);
-    const seconds = Math.max(0,Math.floor((Date.now()-date.getTime())/1000));
+  const repostsBox = document.getElementById('profileReposts');
+  postsBox.innerHTML = '<p class="empty">Loading your posts...</p>';
+  repostsBox.innerHTML = '<p class="empty">Loading your reposts...</p>';
+  const withTimeout=(promise,label)=>Promise.race([
+    promise,
+    new Promise((_,reject)=>window.setTimeout(()=>reject(new Error(label+' request timed out. Check your connection and try again.')),15000))
+  ]);
+  const formatProfileTime=value=>{
+    const date=new Date(value);
+    const seconds=Math.max(0,Math.floor((Date.now()-date.getTime())/1000));
     if(seconds<60)return 'Just now';
     if(seconds<3600)return Math.floor(seconds/60)+'m ago';
     if(seconds<86400)return Math.floor(seconds/3600)+'h ago';
@@ -708,18 +1673,110 @@ async function loadProfile() {
     if(seconds<2419200)return Math.floor(seconds/604800)+'w ago';
     return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:date.getFullYear()!==new Date().getFullYear()?'numeric':undefined});
   };
-  postsBox.innerHTML = myPosts.map(post => `
-    <article class="member-post">
-      <div class="member-post-head">
-        <span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span>
-        <span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span>
-      </div>
-      <div class="member-post-content">${escapeProfileText(post.content)}</div>
-      ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
-      ${post.mood?'<div class="member-post-location">Feeling '+escapeProfileText(post.mood)+'</div>':''}
-      <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
-    </article>
-  `).join('');
+
+  // Load each activity independently so a slow repost request cannot hold the member's own posts hostage.
+  try{
+    const {data:allMyPosts,error:postsError}=await withTimeout(
+      supabase.from('posts').select('id,author_id,post_type,content,visibility,location,mood,status,deleted_at,created_at')
+        .eq('author_id',profile.id).order('created_at',{ascending:false}).limit(100),
+      'Posts'
+    );
+    if(postsError)throw postsError;
+    const myPosts=(allMyPosts||[]).filter(post=>post.status==='published'&&!post.deleted_at);
+    const mediaByPost={};
+    if(myPosts.length){
+      try{
+        const {data:mediaRows,error:mediaError}=await withTimeout(
+          supabase.from('post_media').select('id,post_id,storage_path,media_type,sort_order')
+            .in('post_id',myPosts.map(post=>post.id)).eq('upload_status','ready').order('sort_order',{ascending:true}),
+          'Post media'
+        );
+        if(mediaError)throw mediaError;
+        const readyMedia=mediaRows||[];
+        if(readyMedia.length){
+          const {data:signedRows,error:signedError}=await withTimeout(
+            supabase.storage.from('story-media').createSignedUrls(readyMedia.map(item=>item.storage_path),300),
+            'Post media URLs'
+          );
+          if(signedError)throw signedError;
+          (signedRows||[]).forEach((signed,index)=>{
+            if(!signed.signedUrl)return;
+            const item=readyMedia[index];
+            (mediaByPost[item.post_id] ||= []).push({...item,url:signed.signedUrl});
+          });
+        }
+      }catch(mediaLoadError){console.warn('Profile post media could not load:',mediaLoadError);}
+    }
+    document.getElementById('contributionCount').textContent=String(myPosts.length);
+    document.getElementById('contributionCountLabel').textContent=String(myPosts.length);
+    postsBox.innerHTML=myPosts.length?myPosts.map(post=>`
+      <article class="member-post">
+        <div class="member-post-head"><span class="member-post-time">${escapeProfileText(formatProfileTime(post.created_at))}</span><span class="member-post-type">${escapeProfileText(post.post_type||'standard')}</span></div>
+        <div class="member-post-content">${escapeProfileText(post.content)}</div>
+        ${(mediaByPost[post.id]||[]).map(media=>media.media_type==="image"
+          ? '<img class="member-post-media" src="'+escapeProfileText(media.url)+'" alt="Post image" loading="lazy">'
+          : '<video class="member-post-media" controls playsinline preload="metadata" src="'+escapeProfileText(media.url)+'"></video>'
+        ).join("")}
+        ${post.location?'<div class="member-post-location">⌖ '+escapeProfileText(post.location)+'</div>':''}
+        ${post.mood?'<div class="member-post-location">Feeling '+escapeProfileText(post.mood)+'</div>':''}
+        <div class="member-post-audience">${escapeProfileText(post.visibility||'public')} · Published</div>
+      </article>`).join(''):'<p class="empty">Your published posts will appear here.</p>';
+  }catch(postsLoadError){
+    console.error('Profile posts failed:',postsLoadError);
+    postsBox.innerHTML='<p class="empty">Posts could not load: '+escapeProfileText(postsLoadError.message||'Database request failed')+'</p>';
+    document.getElementById('contributionCount').textContent='—';
+  }
+
+  try{
+    const {data:myRepostRows,error:repostsError}=await withTimeout(
+      supabase.from('post_reposts').select('id,post_id,quote_content,created_at')
+        .eq('user_id',profile.id).order('created_at',{ascending:false}).limit(100),
+      'Reposts'
+    );
+    if(repostsError)throw repostsError;
+    const repostRows=myRepostRows||[];
+    const originalIds=[...new Set(repostRows.map(item=>item.post_id))];
+    let originalRows=[];
+    if(originalIds.length){
+      const {data,error:originalError}=await withTimeout(
+        supabase.from('posts')
+          .select('id,author_id,post_type,content,visibility,location,created_at,profiles(display_name,username)')
+          .in('id',originalIds).eq('status','published').is('deleted_at',null).in('visibility',['public','members']),
+        'Original repost posts'
+      );
+      if(originalError)console.warn('Profile repost originals could not load:',originalError);
+      originalRows=data||[];
+    }
+    const originals=new Map(originalRows.map(item=>[item.id,item]));
+    const visibleReposts=repostRows.filter(item=>originals.has(item.post_id));
+    repostsBox.innerHTML=visibleReposts.length?visibleReposts.map(item=>{
+      const original=originals.get(item.post_id);
+      const author=original.profiles?.display_name||original.profiles?.username||'AREWAVERSE member';
+      return `<article class="member-post">
+        <div class="member-post-head"><span class="member-post-time">↻ Reposted ${escapeProfileText(formatProfileTime(item.created_at))}</span><span class="member-post-type">${escapeProfileText(original.post_type||'standard')}</span></div>
+        ${item.quote_content?`<div class="member-post-content">${escapeProfileText(item.quote_content)}</div>`:''}
+        <div class="member-post-audience">Original post by ${escapeProfileText(author)}</div>
+        <div class="member-post-content">${escapeProfileText(original.content)}</div>
+        <div class="member-post-audience">${escapeProfileText(original.visibility||'public')} · Original post</div>
+      </article>`;
+    }).join(''):'<p class="empty">Your reposts will appear here.</p>';
+  }catch(repostsLoadError){
+    console.error('Profile reposts failed:',repostsLoadError);
+    repostsBox.innerHTML='<p class="empty">Reposts could not load: '+escapeProfileText(repostsLoadError.message||'Database request failed')+'</p>';
+  }
+
+  document.getElementById('profileActivityTabs').addEventListener('click',event=>{
+    const button=event.target.closest('[data-profile-tab]');
+    if(!button)return;
+    const tab=button.dataset.profileTab;
+    document.querySelectorAll('#profileActivityTabs [data-profile-tab]').forEach(item=>{
+      const active=item===button;
+      item.classList.toggle('active',active);
+      item.setAttribute('aria-pressed',String(active));
+    });
+    postsBox.hidden=tab!=='posts';
+    repostsBox.hidden=tab!=='reposts';
+  });
   } catch (loadError) {
     console.error('Profile page failed:', loadError);
     status.textContent = 'Profile error: ' + String(loadError?.message || loadError);
@@ -729,6 +1786,17 @@ async function loadProfile() {
     }
   }
 }
+
+document.querySelectorAll('.profile-tabs[aria-label="Profile sections"] a').forEach(link=>{
+  link.addEventListener('click',()=>{
+    document.querySelectorAll('.profile-tabs[aria-label="Profile sections"] a').forEach(item=>{
+      const active=item===link;
+      item.classList.toggle('active',active);
+      if(active)item.setAttribute('aria-current','location');
+      else item.removeAttribute('aria-current');
+    });
+  });
+});
 
 document.getElementById('shareBtn').addEventListener(
   'click',

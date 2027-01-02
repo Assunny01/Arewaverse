@@ -4,14 +4,359 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
-  <meta name="robots" content="noindex">
-  <title>AREWAVERSE — Sign In</title>
-  <script>
-    window.location.replace('login.html');
-  </script>
+  <meta name="description" content="Explore public stories, ideas, projects and opportunities on AREWAVERSE.">
+  <title>AREWAVERSE — Explore the Feed</title>
+  <style>
+    :root{color-scheme:dark;--navy:#071426;--surface:#0D1E33;--panel:#10233B;--gold:#D8B46B;--white:#EAF0F8;--muted:#9BAEC5;--line:#263B55}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--navy);color:var(--white);font-family:Arial,sans-serif;min-height:100vh}
+    a{color:inherit;text-decoration:none}
+    button{font:inherit;cursor:pointer}
+    .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(18px,calc((100% - 900px)/2));background:#0B1B30;border-bottom:1px solid var(--line)}
+    .brand{font-size:19px;font-weight:900;letter-spacing:1.4px;color:var(--gold)}
+    .actions{display:flex;gap:9px;align-items:center}
+    .action{display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--white);font-size:13px}
+    .action.primary{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:700}
+    main{width:min(760px,calc(100% - 28px));margin:26px auto 90px}
+    .intro{padding:22px;border:1px solid var(--line);border-radius:17px;background:linear-gradient(130deg,#142B46,#0D1E33);margin-bottom:18px}
+    h1{font-size:25px;margin:0 0 8px}
+    .intro p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+    .tabs{display:flex;gap:8px;overflow:auto;padding:2px 0 14px;scrollbar-width:none}
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{white-space:nowrap;border:1px solid var(--line);border-radius:22px;padding:9px 15px;background:transparent;color:var(--muted);font-size:12px}
+    .tab[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:700}
+    #feed{display:grid;gap:14px}
+    .post{background:linear-gradient(145deg,#142B46,#10233B 60%,#0B1B30);border:1px solid rgba(216,180,107,.2);border-radius:17px;padding:17px}
+    .author{display:flex;align-items:center;gap:10px}
+    .avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:#173B63;border:1px solid var(--gold);color:var(--gold);font-weight:800;overflow:hidden}
+    .avatar img{width:100%;height:100%;object-fit:cover}
+    .name{font-size:13px;font-weight:700}
+    .meta{font-size:11px;color:var(--muted);margin-top:4px}
+    .type{margin-left:auto;color:var(--gold);font-size:10px;border:1px solid rgba(216,180,107,.3);border-radius:14px;padding:6px 9px;text-transform:capitalize}
+    .content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:14px;margin:17px 0 7px}
+    .detail{color:var(--muted);font-size:11px;margin-top:8px}
+    .post-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+    .post-action{border:1px solid var(--line);border-radius:18px;background:#0B1B30;color:var(--muted);padding:8px 13px;font-size:12px}
+    .post-action.active{color:var(--gold);border-color:rgba(216,180,107,.65);background:rgba(216,180,107,.08)}
+    .post-action:disabled{opacity:.55;cursor:wait}
+    .post-comments{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+    .comment-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.6}
+    .comment-author{color:var(--gold);font-weight:700;margin-right:6px}
+    .comment-form{display:flex;gap:8px;margin-top:10px}
+    .comment-input{flex:1;min-width:0;background:#0B1B30;color:var(--white);border:1px solid var(--line);border-radius:18px;padding:10px 13px;font:inherit;font-size:12px}
+    .comment-submit{border:0;border-radius:18px;background:var(--gold);color:var(--navy);padding:0 14px;font-size:12px;font-weight:700}
+    .comment-note{color:var(--muted);font-size:11px;margin-top:7px}
+    .state{padding:28px 18px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;font-size:13px;line-height:1.6}
+    .state strong{display:block;color:var(--white);font-size:16px;margin-bottom:7px}
+    .footnote{text-align:center;color:var(--muted);font-size:12px;margin:22px 0}
+    .back-to-feed{display:inline-flex;margin:0 0 14px;color:var(--gold);font-size:13px}
+    [hidden]{display:none !important}
+    body.single-post .intro,body.single-post .tabs,body.single-post .footnote{display:none}
+    @media(max-width:480px){.brand{font-size:16px}.action{padding:8px 11px;font-size:12px}.intro{padding:18px}h1{font-size:22px}}
+  </style>
 </head>
 <body>
-  <p>Taking you to AREWAVERSE sign in…</p>
-  <p><a href="login.html">Continue to Login</a></p>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="AREWAVERSE home">AREWAVERSE</a>
+    <nav class="actions" aria-label="Explore and account">
+      <a class="action" href="people.html">Explore People</a>
+      <a class="action" href="login.html">Log in</a>
+      <a class="action primary" href="signup.html">Join</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Explore the community</h1>
+      <p>Discover public ideas, stories, articles and projects from across AREWAVERSE. You can explore without an account. Join to contribute and take part in conversations.</p>
+    </section>
+
+    <nav class="tabs" aria-label="Feed categories">
+      <button class="tab" type="button" data-category="all" aria-pressed="true">All</button>
+      <button class="tab" type="button" data-category="article" aria-pressed="false">Articles</button>
+      <button class="tab" type="button" data-category="project" aria-pressed="false">Projects</button>
+      <button class="tab" type="button" data-category="photo" aria-pressed="false">Photos</button>
+      <button class="tab" type="button" data-category="video" aria-pressed="false">Videos</button>
+    </nav>
+
+    <a id="back-to-feed" class="back-to-feed" href="index.html">← Back to all public posts</a>
+    <section id="feed" aria-live="polite">
+      <div class="state">Loading public contributions…</div>
+    </section>
+    <p class="footnote">Reading is open to everyone. Log in to like, comment or contribute.</p>
+  </main>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+    const IS_DEV_PREVIEW = window.location.hostname.startsWith('deploy-preview-');
+    const SUPABASE_URL = IS_DEV_PREVIEW
+      ? 'https://yiwtgqxyudfdtlsmwgcr.supabase.co'
+      : 'https://mchsdzxfwvblpqqqarvz.supabase.co';
+    const SUPABASE_KEY = IS_DEV_PREVIEW
+      ? 'sb_publishable_bP2tK-vZYHIioTkjxDolsg_quRGQfIe'
+      : 'sb_publishable_R-EKdAIno4p7gAQqh0P8pA_1JYsEke7';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const feed = document.getElementById('feed');
+    const validCategories = ['all','article','project','photo','video'];
+    const initialCategory = new URLSearchParams(window.location.search).get('category');
+    let activeCategory = validCategories.includes(initialCategory) ? initialCategory : 'all';
+    function syncCategoryUI() {
+      document.querySelectorAll('.tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.category === activeCategory)));
+    }
+    function persistCategory() {
+      const url = new URL(window.location.href);
+      if (activeCategory === 'all') url.searchParams.delete('category');
+      else url.searchParams.set('category', activeCategory);
+      history.replaceState(null, '', url);
+    }
+    syncCategoryUI();
+    let requestNumber = 0;
+    const backToFeed = document.getElementById('back-to-feed');
+
+    function getSharedPostId() {
+      if (!window.location.hash.startsWith('#post-')) return null;
+      try {
+        const id = decodeURIComponent(window.location.hash.slice(6));
+        return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ? id : '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[char]));
+    }
+
+    function relativeDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '';
+      const minutes = Math.floor(Math.max(0, Date.now() - date.getTime()) / 60000);
+      if (minutes < 1) return 'Just now';
+      if (minutes < 60) return minutes + 'm ago';
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + 'h ago';
+      const days = Math.floor(hours / 24);
+      if (days < 7) return days + 'd ago';
+      return date.toLocaleDateString(undefined, {day:'numeric',month:'short',year:date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined});
+    }
+
+    async function loadPublicFeed() {
+      const thisRequest = ++requestNumber;
+      const sharedPostId = getSharedPostId();
+      const singlePost = sharedPostId !== null;
+      document.body.classList.toggle('single-post', singlePost);
+      backToFeed.hidden = !singlePost;
+
+      if (singlePost && !sharedPostId) {
+        feed.innerHTML = '<div class="state"><strong>This post link is invalid.</strong>The shared post could not be identified. Return to the public feed and try sharing it again.</div>';
+        return;
+      }
+      if (!singlePost && (activeCategory === 'photo' || activeCategory === 'video')) {
+        feed.innerHTML = '<div class="state"><strong>' + (activeCategory === 'photo' ? 'Photo' : 'Video') + ' sharing is coming soon</strong>Media publishing will be added in a later stage. Public text posts, articles and projects are available now.</div>';
+        return;
+      }
+
+      feed.innerHTML = '<div class="state">Loading public contributions…</div>';
+      let query = supabase.from('feed_activities')
+        .select('activity_type,activity_id,activity_created_at,post_id,actor_id,quote_content,post_author_id,post_type,content,location,mood,post_created_at,actor_display_name,actor_username,actor_avatar_url,post_author_display_name,post_author_username,post_author_avatar_url')
+        .eq('visibility','public');
+
+      if (singlePost) {
+        query = query.eq('post_id', sharedPostId).eq('activity_type','post');
+      } else if (activeCategory === 'article' || activeCategory === 'project') {
+        query = query.eq('post_type', activeCategory);
+      }
+
+      const {data:activities,error} = await query
+        .order('activity_created_at',{ascending:false})
+        .order('activity_id',{ascending:false})
+        .limit(singlePost ? 1 : 30);
+      if (thisRequest !== requestNumber) return;
+
+      if (error) {
+        console.error('Public feed request failed:', error);
+        feed.innerHTML = '<div class="state"><strong>Public feed is temporarily unavailable</strong>Please try again later. The public feed access settings may need checking.</div>';
+        return;
+      }
+      if (!activities || activities.length === 0) {
+        feed.innerHTML = singlePost
+          ? '<div class="state"><strong>This post is unavailable.</strong>It may have been removed, made private, or is no longer publicly visible.</div>'
+          : '<div class="state"><strong>Welcome to your world.</strong>No public contributions have been published here yet. Be among the first to share something useful.</div>';
+        return;
+      }
+
+      const {data:{user:currentUser}} = await supabase.auth.getUser();
+      let reactionRows = [], commentRows = [];
+      if (currentUser) {
+        const postIds = [...new Set(activities.map(item=>item.post_id))];
+        const [reactionResult,commentResult] = await Promise.all([
+          supabase.from('post_reactions').select('id,post_id,user_id,reaction_type').in('post_id',postIds),
+          supabase.from('post_comments').select('id,post_id,author_id,content,created_at,profiles(display_name,username)').in('post_id',postIds).is('deleted_at',null).order('created_at',{ascending:true})
+        ]);
+        if (!reactionResult.error) reactionRows = reactionResult.data || [];
+        else console.warn('Public feed reactions unavailable:',reactionResult.error);
+        if (!commentResult.error) commentRows = commentResult.data || [];
+        else console.warn('Public feed comments unavailable:',commentResult.error);
+      }
+      if (thisRequest !== requestNumber) return;
+
+      feed.innerHTML = activities.map(activity => {
+        const postId=activity.post_id;
+        const author=activity.post_author_display_name||activity.post_author_username||'AREWAVERSE member';
+        const initial=escapeHTML(author.trim().charAt(0).toUpperCase()||'A');
+        const avatar=activity.post_author_avatar_url
+          ? '<div class="avatar"><img src="'+escapeHTML(activity.post_author_avatar_url)+'" alt=""></div>'
+          : '<div class="avatar" aria-hidden="true">'+initial+'</div>';
+        const actor=activity.actor_display_name||activity.actor_username||'AREWAVERSE member';
+        const actorInitial=escapeHTML(actor.trim().charAt(0).toUpperCase()||'A');
+        const actorAvatar=activity.actor_avatar_url
+          ? '<div class="avatar"><img src="'+escapeHTML(activity.actor_avatar_url)+'" alt=""></div>'
+          : '<div class="avatar" aria-hidden="true">'+actorInitial+'</div>';
+        const repostContext=activity.activity_type==='repost'
+          ? '<div class="repost-context">'+actorAvatar+'<strong>'+escapeHTML(actor)+' reposted</strong></div>'
+          : '';
+        const quoteMarkup=activity.activity_type==='repost'&&activity.quote_content
+          ? '<div class="detail"><strong>'+escapeHTML(actor)+' added a comment:</strong><p>'+escapeHTML(activity.quote_content)+'</p></div>'
+          : '';
+        const postReactions=reactionRows.filter(row=>row.post_id===postId);
+        const myReaction=postReactions.find(row=>row.user_id===currentUser?.id);
+        const postComments=commentRows.filter(row=>row.post_id===postId);
+        const commentMarkup=postComments.map(comment=>{
+          const commenter=comment.profiles?.display_name||comment.profiles?.username||'Member';
+          return '<div class="comment-item"><span class="comment-author">'+escapeHTML(commenter)+'</span>'+escapeHTML(comment.content)+'</div>';
+        }).join('');
+        const activityTime=relativeDate(activity.activity_created_at);
+        const dateLabel=activity.activity_type==='repost'
+          ? 'Reposted '+activityTime+' · originally '+relativeDate(activity.post_created_at)
+          : activityTime;
+        return '<article class="post" id="post-'+escapeHTML(postId)+'" data-post-id="'+escapeHTML(postId)+'" data-activity-id="'+escapeHTML(activity.activity_id)+'" data-activity-type="'+escapeHTML(activity.activity_type)+'">'+
+          repostContext+
+          '<div class="author">'+avatar+
+            '<div><div class="name">'+escapeHTML(author)+'</div>'+
+            '<div class="meta">'+escapeHTML(dateLabel)+'</div></div>'+
+            '<span class="type">'+escapeHTML(activity.post_type||'standard')+'</span>'+
+          '</div>'+
+          '<div class="content">'+escapeHTML(activity.content)+'</div>'+
+          (activity.location?'<div class="detail">⌖ '+escapeHTML(activity.location)+'</div>':'')+
+          (activity.mood?'<div class="detail">Feeling '+escapeHTML(activity.mood)+'</div>':'')+
+          quoteMarkup+
+          '<div class="post-actions">'+
+            '<button class="post-action '+(myReaction?'active':'')+'" type="button" data-action="like" aria-pressed="'+Boolean(myReaction)+'">♥ Like'+(currentUser?' · '+postReactions.length:'')+'</button>'+
+            '<button class="post-action" type="button" data-action="comments">Comment'+(currentUser?' · '+postComments.length:'')+'</button>'+
+            '<button class="post-action" type="button" data-share="'+escapeHTML(postId)+'">Share</button>'+
+          '</div>'+
+          '<section class="post-comments" hidden>'+
+            '<div class="comment-list">'+(commentMarkup||'<p class="comment-note">'+(currentUser?'No comments yet. Start the conversation.':'Log in to join the conversation.')+'</p>')+'</div>'+
+            '<form class="comment-form">'+
+              '<input class="comment-input" name="comment" maxlength="3000" required placeholder="Write a comment..." aria-label="Write a comment">'+
+              '<button class="comment-submit" type="submit">Send</button>'+
+            '</form>'+
+          '</section>'+
+        '</article>';
+      }).join('');
+
+      if (singlePost) {
+        const target = document.getElementById('post-' + sharedPostId);
+        if (target) window.scrollTo({top:0,behavior:'instant'});
+      }
+    }
+
+    document.querySelector('.tabs').addEventListener('click', event => {
+      const button = event.target.closest('[data-category]');
+      if (!button) return;
+      activeCategory = button.dataset.category;
+      persistCategory();
+      syncCategoryUI();
+      loadPublicFeed();
+    });
+
+    feed.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const card = button.closest('[data-post-id]');
+      if (!card) return;
+      const postId = card.dataset.postId;
+
+      if (button.dataset.action === 'comments') {
+        const {data:{user}} = await supabase.auth.getUser();
+        if (!user) { window.location.href = 'login.html'; return; }
+        const section = card.querySelector('.post-comments');
+        section.hidden = !section.hidden;
+        return;
+      }
+
+      if (button.dataset.action === 'like') {
+        const {data:{user}} = await supabase.auth.getUser();
+        if (!user) { window.location.href = 'login.html'; return; }
+        button.disabled = true;
+        try {
+          const {data:existing,error:lookupError} = await supabase.from('post_reactions')
+            .select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
+          if (lookupError) throw lookupError;
+          const result = existing
+            ? await supabase.from('post_reactions').delete().eq('id',existing.id)
+            : await supabase.from('post_reactions').insert({post_id:postId,user_id:user.id,reaction_type:'like'});
+          if (result.error) throw result.error;
+          const match = button.textContent.match(/(\d+)\s*$/);
+          const count = Math.max(0,Number(match?.[1] || 0) + (existing ? -1 : 1));
+          button.classList.toggle('active',!existing);
+          button.setAttribute('aria-pressed',String(!existing));
+          button.textContent = '♥ Like · ' + count;
+        } catch (error) {
+          console.error('Public feed reaction failed:',error);
+          button.textContent = 'Like failed · Retry';
+        } finally { button.disabled = false; }
+        return;
+      }
+
+      if (button.hasAttribute('data-share')) {
+        const shareUrl = window.location.origin + window.location.pathname + '#post-' + encodeURIComponent(postId);
+        try {
+          if (navigator.share) await navigator.share({title:'AREWAVERSE public post',url:shareUrl});
+          else if (navigator.clipboard) {
+            await navigator.clipboard.writeText(shareUrl);
+            button.textContent = 'Copied';
+          } else button.textContent = 'Copy unavailable';
+        } catch (error) {
+          if (error.name !== 'AbortError') console.error('Share failed:', error);
+        }
+      }
+    });
+
+    feed.addEventListener('submit', async event => {
+      const form = event.target.closest('.comment-form');
+      if (!form) return;
+      event.preventDefault();
+      const card = form.closest('[data-post-id]');
+      const input = form.querySelector('[name="comment"]');
+      const submit = form.querySelector('button');
+      const content = input.value.trim();
+      if (!content) return;
+      submit.disabled = true;
+      try {
+        const {data:{user}} = await supabase.auth.getUser();
+        if (!user) { window.location.href = 'login.html'; return; }
+        const {error} = await supabase.from('post_comments').insert({
+          post_id:card.dataset.postId,author_id:user.id,content
+        });
+        if (error) throw error;
+        const savedPostId = card.dataset.postId;
+        await loadPublicFeed();
+        const updatedCard = document.getElementById('post-' + savedPostId);
+        if (updatedCard) updatedCard.querySelector('.post-comments').hidden = false;
+      } catch (error) {
+        console.error('Public feed comment failed:',error);
+        const note = card.querySelector('.comment-note');
+        if (note) note.textContent = 'Comment could not be sent. Please try again.';
+        submit.disabled = false;
+      }
+    });
+
+    window.addEventListener('hashchange', loadPublicFeed);
+    loadPublicFeed();
+  </script>
 </body>
 </html>
